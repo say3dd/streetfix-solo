@@ -179,7 +179,9 @@ SESSION_COOKIE_SAMESITE = "Lax"
 
 # Extended security baseline
 SECURE_CONTENT_TYPE_NOSNIFF = True
-SECURE_REFERRER_POLICY = "same-origin"
+# OpenStreetMap blocks map tiles requested without a Referer, so send our
+# origin (never the full URL) to other sites.
+SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
 X_FRAME_OPTIONS = "DENY"
 
 
