@@ -1,5 +1,7 @@
-# Local services for development and tests.
-# Start with `docker compose up -d`; data lives in the `pgdata` volume.
+# Local services.
+#   Development and tests:  docker compose up -d --wait        (database only)
+#   Whole app in Docker:    docker compose --profile app up -d --wait
+# Data lives in the `pgdata` and `media` volumes.
 services:
   db:
     image: postgres:18-alpine
@@ -17,5 +19,32 @@ services:
       timeout: 5s
       retries: 15
 
+  app:
+    profiles: ["app"]
+    # Pulls the published image; `--build` builds it from this folder instead.
+    image: ${STREETFIX_IMAGE:-ghcr.io/say3dd/streetfix-solo:latest}
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "${APP_PORT:-8000}:8000"
+    environment:
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?Set DJANGO_SECRET_KEY in .env or the shell}
+      DATABASE_URL: postgres://${POSTGRES_USER:-streetfix}:${POSTGRES_PASSWORD:-streetfix}@db:5432/${POSTGRES_DB:-streetfix}
+      DATABASE_SSL_REQUIRE: "false"
+      ALLOWED_HOSTS: localhost,127.0.0.1
+      CSRF_TRUSTED_ORIGINS: http://localhost:${APP_PORT:-8000},http://127.0.0.1:${APP_PORT:-8000}
+      # Plain HTTP on a laptop; leave HTTPS on anywhere public.
+      DJANGO_HTTPS: "false"
+      DJANGO_SERVE_MEDIA: "true"
+      DJANGO_SEED_DEMO: ${DJANGO_SEED_DEMO:-false}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      CLOUDINARY_URL: ${CLOUDINARY_URL:-}
+    volumes:
+      - media:/app/media
+    restart: unless-stopped
+
 volumes:
   pgdata:
+  media:

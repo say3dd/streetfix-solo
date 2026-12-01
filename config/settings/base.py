@@ -158,6 +158,9 @@ MEDIA_URL = "media/"
 
 MEDIA_ROOT = BASE_DIR / "media"
 
+# Production can serve uploads itself when there is no Cloudinary.
+SERVE_MEDIA = False
+
 
 STORAGES = {
     "default": {
