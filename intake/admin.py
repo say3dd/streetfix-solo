@@ -7,7 +7,7 @@ from .models import ReportSubmission
 
 @admin.register(ReportSubmission)
 class ReportSubmissionAdmin(admin.ModelAdmin):  # type: ignore[type-arg]
-    """Let staff add a resident's description to a work item by hand."""
+    """Let staff add a resident's description to a job by hand."""
 
-    list_display = ("work_item", "submitted_at")
-    raw_id_fields = ("work_item",)
+    list_display = ("job", "submitted_at")
+    raw_id_fields = ("job",)

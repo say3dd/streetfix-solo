@@ -97,8 +97,8 @@
       <div class="body">
         {% for report in done %}
           <div class="item">
-            <b>Work item {{ report.work_item_id }}</b> · {{ report.work_item.issue_type.name }}
-            <div class="small muted">{{ report.get_outcome_display }} · {{ report.work_item.status.label }}</div>
+            <b>Job {{ report.job_id }}</b> · {{ report.job.issue_type.name }}
+            <div class="small muted">{{ report.get_outcome_display }} · {{ report.job.status.label }}</div>
           </div>
         {% endfor %}
       </div>

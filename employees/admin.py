@@ -10,19 +10,19 @@ from django.db.models import QuerySet
 from django.forms import ModelForm
 from django.http import HttpRequest
 
-from .organisation_models import Department, Employee, IssueType
-from .work_models import (
+from .job_models import (
     CancellationReason,
+    Job,
+    JobAssignment,
+    JobComment,
+    JobStatus,
+    JobStatusChange,
     Priority,
     Urgency,
-    WorkAssignment,
-    WorkItem,
-    WorkItemComment,
-    WorkItemPhoto,
-    WorkItemReport,
-    WorkItemStatus,
-    WorkItemStatusHistory,
+    VisitPhoto,
+    VisitReport,
 )
+from .organisation_models import Department, Employee, IssueType
 
 
 @admin.register(Department)
@@ -105,14 +105,14 @@ class UrgencyAdmin(FixedOptionAdmin):
     readonly_fields: ClassVar[tuple[str, ...]] = ("code", "guidance")
 
 
-@admin.register(WorkItemStatus)
+@admin.register(JobStatus)
 @admin.register(CancellationReason)
 class WorkOptionAdmin(FixedOptionAdmin):
     """Admin configuration for other fixed work options."""
 
 
-@admin.register(WorkItem)
-class WorkItemAdmin(admin.ModelAdmin):
+@admin.register(Job)
+class JobAdmin(admin.ModelAdmin):
     """Admin configuration that records status changes in history."""
 
     list_display = ("id", "issue_type", "priority", "urgency", "status", "created_at")
@@ -124,8 +124,8 @@ class WorkItemAdmin(admin.ModelAdmin):
     def save_model(
         self,
         request: HttpRequest,
-        obj: WorkItem,
-        form: ModelForm[WorkItem],
+        obj: Job,
+        form: ModelForm[Job],
         change: bool,
     ) -> None:
         """Record admin status edits through the transition operation."""
@@ -133,7 +133,7 @@ class WorkItemAdmin(admin.ModelAdmin):
             super().save_model(request, obj, form, change)
             return
 
-        current = WorkItem.objects.select_related("status").get(pk=obj.pk)
+        current = Job.objects.select_related("status").get(pk=obj.pk)
         if current.status_id == obj.status_id:
             super().save_model(request, obj, form, change)
             return
@@ -167,12 +167,12 @@ class WorkItemAdmin(admin.ModelAdmin):
         obj.refresh_from_db()
 
 
-@admin.register(WorkItemStatusHistory)
-class WorkItemStatusHistoryAdmin(admin.ModelAdmin):
+@admin.register(JobStatusChange)
+class JobStatusChangeAdmin(admin.ModelAdmin):
     """Read-only status history in the admin."""
 
     list_display = (
-        "work_item",
+        "job",
         "previous_status",
         "new_status",
         "changed_by",
@@ -180,7 +180,7 @@ class WorkItemStatusHistoryAdmin(admin.ModelAdmin):
     )
     list_filter = ("new_status", "changed_at")
     readonly_fields = (
-        "work_item",
+        "job",
         "changed_by",
         "previous_status",
         "new_status",
@@ -195,27 +195,27 @@ class WorkItemStatusHistoryAdmin(admin.ModelAdmin):
     def has_change_permission(
         self,
         request: HttpRequest,
-        obj: WorkItemStatusHistory | None = None,
+        obj: JobStatusChange | None = None,
     ) -> bool:
         """Keep recorded status transitions immutable."""
         return False
 
 
-@admin.register(WorkItemComment)
-class WorkItemCommentAdmin(admin.ModelAdmin):
+@admin.register(JobComment)
+class JobCommentAdmin(admin.ModelAdmin):
     """Admin configuration for internal comments."""
 
-    list_display = ("work_item", "author", "created_at")
+    list_display = ("job", "author", "created_at")
     list_filter = ("created_at",)
     search_fields = ("content", "author__name")
 
 
-@admin.register(WorkAssignment)
-class WorkAssignmentAdmin(admin.ModelAdmin):
+@admin.register(JobAssignment)
+class JobAssignmentAdmin(admin.ModelAdmin):
     """Assignment history in the admin; changes go through ``assign``."""
 
     list_display = (
-        "work_item",
+        "job",
         "employee",
         "is_case_officer",
         "assigned_by",
@@ -225,7 +225,7 @@ class WorkAssignmentAdmin(admin.ModelAdmin):
     list_filter = ("is_case_officer", "employee__department", "assigned_at")
     search_fields = ("employee__name", "reason")
     readonly_fields = (
-        "work_item",
+        "job",
         "employee",
         "is_case_officer",
         "assigned_by",
@@ -241,16 +241,16 @@ class WorkAssignmentAdmin(admin.ModelAdmin):
     def has_delete_permission(
         self,
         request: HttpRequest,
-        obj: WorkAssignment | None = None,
+        obj: JobAssignment | None = None,
     ) -> bool:
         """Keep assignment history for attribution."""
         return False
 
 
-class WorkItemPhotoInline(admin.TabularInline):
+class VisitPhotoInline(admin.TabularInline):
     """Read-only photos shown on their report."""
 
-    model = WorkItemPhoto
+    model = VisitPhoto
     extra = 0
     can_delete = False
     readonly_fields = ("tag", "image_url", "uploaded_by", "taken_at")
@@ -264,16 +264,16 @@ class WorkItemPhotoInline(admin.TabularInline):
         return False
 
 
-@admin.register(WorkItemReport)
-class WorkItemReportAdmin(admin.ModelAdmin):
+@admin.register(VisitReport)
+class VisitReportAdmin(admin.ModelAdmin):
     """Read-only visit reports with their photos."""
 
-    list_display = ("work_item", "employee", "outcome", "arrived_at", "submitted_at")
+    list_display = ("job", "employee", "outcome", "arrived_at", "submitted_at")
     list_filter = ("outcome", "further_work_needed", "employee__department")
     search_fields = ("employee__name", "findings", "work_done", "additional_notes")
-    inlines = (WorkItemPhotoInline,)
+    inlines = (VisitPhotoInline,)
     readonly_fields = (
-        "work_item",
+        "job",
         "employee",
         "arrived_at",
         "submitted_at",
@@ -295,7 +295,7 @@ class WorkItemReportAdmin(admin.ModelAdmin):
     def has_delete_permission(
         self,
         request: HttpRequest,
-        obj: WorkItemReport | None = None,
+        obj: VisitReport | None = None,
     ) -> bool:
         """Keep visit reports as evidence."""
         return False

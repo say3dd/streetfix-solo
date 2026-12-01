@@ -12,8 +12,8 @@ from django.test.utils import override_settings
 from django.urls import reverse
 
 from employees import field_work, photo_check
+from employees.job_models import Job, VisitPhoto, VisitReport
 from employees.organisation_models import Employee
-from employees.work_models import WorkItem, WorkItemPhoto, WorkItemReport
 
 from .test_field_work import photo, started
 
@@ -28,13 +28,13 @@ def reply(verdict: str, reason: str, stop_reason: str = "end_turn") -> Any:
     return SimpleNamespace(stop_reason=stop_reason, content=[text])
 
 
-def with_after_photo(job: WorkItem, officer: Employee) -> WorkItemReport:
+def with_after_photo(job: Job, officer: Employee) -> VisitReport:
     """Start work and add an after photo."""
     report = started(job, officer)
     field_work.add_photo(
-        report, photo("after.jpg"), tag=WorkItemPhoto.Tag.AFTER, employee=officer
+        report, photo("after.jpg"), tag=VisitPhoto.Tag.AFTER, employee=officer
     )
-    report.outcome = WorkItemReport.Outcome.FIXED
+    report.outcome = VisitReport.Outcome.FIXED
     report.work_done = "Filled with hot asphalt"
     return report
 
@@ -47,7 +47,7 @@ def client_mock() -> Any:
 
 
 @override_settings(PHOTO_CHECK=True)
-def test_verdict_is_saved(client_mock: Any, job: WorkItem, officer: Employee) -> None:
+def test_verdict_is_saved(client_mock: Any, job: Job, officer: Employee) -> None:
     """The verdict and reason are saved on the report."""
     report = with_after_photo(job, officer)
     client_mock.return_value = reply("done", "The pothole is filled in.")
@@ -55,13 +55,13 @@ def test_verdict_is_saved(client_mock: Any, job: WorkItem, officer: Employee) ->
     assert photo_check.check_photos(report)
 
     report.refresh_from_db()
-    assert report.photo_check == WorkItemReport.PhotoCheck.DONE
+    assert report.photo_check == VisitReport.PhotoCheck.DONE
     assert report.photo_check_reason == "The pothole is filled in."
 
 
 @override_settings(PHOTO_CHECK=True)
 def test_photos_go_before_then_after(
-    client_mock: Any, job: WorkItem, officer: Employee
+    client_mock: Any, job: Job, officer: Employee
 ) -> None:
     """Both photos are sent, before first, with the officer's answers."""
     report = with_after_photo(job, officer)
@@ -76,9 +76,7 @@ def test_photos_go_before_then_after(
 
 
 @override_settings(PHOTO_CHECK=True)
-def test_needs_an_after_photo(
-    client_mock: Any, job: WorkItem, officer: Employee
-) -> None:
+def test_needs_an_after_photo(client_mock: Any, job: Job, officer: Employee) -> None:
     """With only a before photo there is nothing to compare."""
     report = started(job, officer)
 
@@ -87,7 +85,7 @@ def test_needs_an_after_photo(
     client_mock.assert_not_called()
 
 
-def test_off_without_a_key(client_mock: Any, job: WorkItem, officer: Employee) -> None:
+def test_off_without_a_key(client_mock: Any, job: Job, officer: Employee) -> None:
     """The check doesn't run when it isn't switched on."""
     report = with_after_photo(job, officer)
 
@@ -98,7 +96,7 @@ def test_off_without_a_key(client_mock: Any, job: WorkItem, officer: Employee) -
 
 @override_settings(PHOTO_CHECK=True)
 def test_api_error_leaves_no_verdict(
-    client_mock: Any, job: WorkItem, officer: Employee
+    client_mock: Any, job: Job, officer: Employee
 ) -> None:
     """A failed call is logged and the report keeps no verdict."""
     report = with_after_photo(job, officer)
@@ -112,7 +110,7 @@ def test_api_error_leaves_no_verdict(
 
 @override_settings(PHOTO_CHECK=True)
 def test_refusal_leaves_no_verdict(
-    client_mock: Any, job: WorkItem, officer: Employee
+    client_mock: Any, job: Job, officer: Employee
 ) -> None:
     """A response that stops early isn't read as a verdict."""
     report = with_after_photo(job, officer)
@@ -122,12 +120,12 @@ def test_refusal_leaves_no_verdict(
 
 
 def test_manager_sees_the_verdict(
-    client: Client, manager: Employee, job: WorkItem, officer: Employee
+    client: Client, manager: Employee, job: Job, officer: Employee
 ) -> None:
     """The verdict shows on the manager's job page."""
     report = with_after_photo(job, officer)
     field_work.submit_report(report, officer)
-    report.photo_check = WorkItemReport.PhotoCheck.NOT_DONE
+    report.photo_check = VisitReport.PhotoCheck.NOT_DONE
     report.photo_check_reason = "The hole is still there."
     report.save()
     client.force_login(manager.user)

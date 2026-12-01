@@ -13,6 +13,7 @@ from django.views import View
 
 from . import field_work, geo, photo_check, report_summary
 from .forms import BeforePhotoForm, CommentForm
+from .job_models import Job, JobComment, VisitPhoto, VisitReport
 from .organisation_models import Employee
 from .templatetags.fieldops import PRIORITY_COLOURS
 from .visit_report import (
@@ -21,7 +22,6 @@ from .visit_report import (
     UNFINISHED_OUTCOMES,
     VisitReportForm,
 )
-from .work_models import WorkItem, WorkItemComment, WorkItemPhoto, WorkItemReport
 
 
 class OfficerMixin(LoginRequiredMixin):
@@ -41,10 +41,10 @@ class OfficerMixin(LoginRequiredMixin):
             raise PermissionDenied("Only employees can use the field app.")
         return employee
 
-    def work_item(self, pk: int) -> WorkItem:
-        """Return a work item the employee is currently on."""
+    def job(self, pk: int) -> Job:
+        """Return a job the employee is currently on."""
         return get_object_or_404(
-            WorkItem.objects.select_related(
+            Job.objects.select_related(
                 "issue_type__department", "priority", "urgency", "status"
             ).distinct(),
             pk=pk,
@@ -61,7 +61,7 @@ class OfficerMixin(LoginRequiredMixin):
         )
 
 
-def _with_visit(item: WorkItem, employee: Employee) -> WorkItem:
+def _with_visit(item: Job, employee: Employee) -> Job:
     """Attach the officer's role, next step and the job's address."""
     report = field_work.draft_report(item, employee)
     arrived = report is not None and report.arrived_at is not None
@@ -77,7 +77,7 @@ def _with_visit(item: WorkItem, employee: Employee) -> WorkItem:
     return item
 
 
-def _day(employee: Employee) -> tuple[list[WorkItem], WorkItem | None, geo.DayPlan]:
+def _day(employee: Employee) -> tuple[list[Job], Job | None, geo.DayPlan]:
     """Return the officer's jobs in route order, the current one and ETAs."""
     jobs = [_with_visit(item, employee) for item in field_work.my_work(employee)]
     current = next((j for j in jobs if j.next_step != "assigned"), None)  # type: ignore[attr-defined]
@@ -90,7 +90,7 @@ def _day(employee: Employee) -> tuple[list[WorkItem], WorkItem | None, geo.DayPl
     return jobs, current, plan
 
 
-def _map_points(jobs: list[WorkItem]) -> dict[str, Any]:
+def _map_points(jobs: list[Job]) -> dict[str, Any]:
     """Return what the map script needs: the depot and each stop."""
     lat, lng = geo.depot()
     return {
@@ -155,12 +155,12 @@ class AlertsView(OfficerMixin, View):
         """List recent comments others have left on the officer's jobs."""
         employee = self.employee()
         alerts = (
-            WorkItemComment.objects.filter(
-                work_item__assignments__employee=employee,
-                work_item__assignments__unassigned_at__isnull=True,
+            JobComment.objects.filter(
+                job__assignments__employee=employee,
+                job__assignments__unassigned_at__isnull=True,
             )
             .exclude(author=employee)
-            .select_related("author", "work_item__issue_type")
+            .select_related("author", "job__issue_type")
             .distinct()
             .order_by("-created_at")[:40]
         )
@@ -170,9 +170,7 @@ class AlertsView(OfficerMixin, View):
 class JobView(OfficerMixin, View):
     """One job: details, next step, and comments to the manager."""
 
-    def render_job(
-        self, item: WorkItem, form: CommentForm | None = None
-    ) -> HttpResponse:
+    def render_job(self, item: Job, form: CommentForm | None = None) -> HttpResponse:
         """Show the job page."""
         employee = self.employee()
         jobs, _, _ = _day(employee)
@@ -196,11 +194,11 @@ class JobView(OfficerMixin, View):
 
     def get(self, request: HttpRequest, pk: int) -> HttpResponse:
         """Show the job."""
-        return self.render_job(self.work_item(pk))
+        return self.render_job(self.job(pk))
 
     def post(self, request: HttpRequest, pk: int) -> HttpResponse:
         """Add a comment, or record arriving on site."""
-        item = self.work_item(pk)
+        item = self.job(pk)
         employee = self.employee()
         if "arrive" in request.POST:
             try:
@@ -221,23 +219,23 @@ class JobView(OfficerMixin, View):
 class BeforePhotoView(OfficerMixin, View):
     """Photograph the site as found, then start work."""
 
-    def visit(self, pk: int) -> WorkItemReport:
+    def visit(self, pk: int) -> VisitReport:
         """Return the visit's draft report, recording arrival if needed."""
-        item = self.work_item(pk)
+        item = self.job(pk)
         try:
             return field_work.arrive(item, self.employee())
         except ValidationError as error:
             raise PermissionDenied(" ".join(error.messages)) from error
 
     def render_page(
-        self, report: WorkItemReport, form: BeforePhotoForm | None = None
+        self, report: VisitReport, form: BeforePhotoForm | None = None
     ) -> HttpResponse:
         """Show the before photo step."""
         return self.page(
             "before_photo.html",
             {
-                "job": _with_visit(report.work_item, self.employee()),
-                "photos": report.photos.filter(tag=WorkItemPhoto.Tag.BEFORE),
+                "job": _with_visit(report.job, self.employee()),
+                "photos": report.photos.filter(tag=VisitPhoto.Tag.BEFORE),
                 "form": form or BeforePhotoForm(),
                 "min_reason": field_work.NO_PHOTO_REASON_MIN_LENGTH,
             },
@@ -259,14 +257,14 @@ class BeforePhotoView(OfficerMixin, View):
                 field_work.add_photo(
                     report,
                     form.cleaned_data["photo"],
-                    tag=WorkItemPhoto.Tag.BEFORE,
+                    tag=VisitPhoto.Tag.BEFORE,
                     employee=employee,
                 )
             except ValidationError as error:
                 form.add_error("photo", error)
                 return self.render_page(report, form)
         if "start" not in request.POST:
-            return redirect("employees:before_photo", pk=report.work_item_id)
+            return redirect("employees:before_photo", pk=report.job_id)
         try:
             field_work.start_work(
                 report,
@@ -277,15 +275,15 @@ class BeforePhotoView(OfficerMixin, View):
             form.add_error(None, error)
             return self.render_page(report, form)
         messages.success(request, "Before photo saved — work started.")
-        return redirect("employees:my_job", pk=report.work_item_id)
+        return redirect("employees:my_job", pk=report.job_id)
 
 
 class VisitReportView(OfficerMixin, View):
     """The completion report, saved as a draft every time it is sent."""
 
-    def visit(self, pk: int) -> WorkItemReport:
+    def visit(self, pk: int) -> VisitReport:
         """Return the draft report for work that has started."""
-        item = self.work_item(pk)
+        item = self.job(pk)
         report = field_work.draft_report(item, self.employee())
         if item.status.code != "IN_PROGRESS" or report is None:
             raise PermissionDenied("Start the work before reporting on it.")
@@ -293,7 +291,7 @@ class VisitReportView(OfficerMixin, View):
 
     def render_page(
         self,
-        report: WorkItemReport,
+        report: VisitReport,
         form: VisitReportForm | None = None,
         errors: list[str] | None = None,
     ) -> HttpResponse:
@@ -302,10 +300,10 @@ class VisitReportView(OfficerMixin, View):
         return self.page(
             "report.html",
             {
-                "job": _with_visit(report.work_item, self.employee()),
+                "job": _with_visit(report.job, self.employee()),
                 "report": report,
                 "form": form,
-                "outcomes": WorkItemReport.Outcome.choices,
+                "outcomes": VisitReport.Outcome.choices,
                 "further_outcomes": [str(value) for value in FURTHER_WORK_OUTCOMES],
                 "unfinished_outcomes": [str(value) for value in UNFINISHED_OUTCOMES],
                 "confirmations": [
@@ -335,16 +333,16 @@ class VisitReportView(OfficerMixin, View):
                     report,
                     form.cleaned_data["photo"],
                     tag=(
-                        WorkItemPhoto.Tag.BEFORE
-                        if request.POST.get("photo_tag") == WorkItemPhoto.Tag.BEFORE
-                        else WorkItemPhoto.Tag.AFTER
+                        VisitPhoto.Tag.BEFORE
+                        if request.POST.get("photo_tag") == VisitPhoto.Tag.BEFORE
+                        else VisitPhoto.Tag.AFTER
                     ),
                     employee=employee,
                 )
             except ValidationError as error:
                 return self.render_page(report, form, error.messages)
         if "finish" not in request.POST:
-            return redirect("employees:visit_report", pk=report.work_item_id)
+            return redirect("employees:visit_report", pk=report.job_id)
         problems = form.problems(report) or list(report.submission_errors().values())
         if problems:
             return self.render_page(report, form, problems)
@@ -352,10 +350,10 @@ class VisitReportView(OfficerMixin, View):
         report.ai_summary = report_summary.plain_summary(report)
         report.save(update_fields=("ai_summary",))
         request.session[_summary_key(report)] = True
-        return redirect("employees:visit_summary", pk=report.work_item_id)
+        return redirect("employees:visit_summary", pk=report.job_id)
 
 
-def _summary_key(report: WorkItemReport) -> str:
+def _summary_key(report: VisitReport) -> str:
     return f"visit_summary_{report.pk}"
 
 
@@ -363,20 +361,20 @@ class VisitSummaryView(VisitReportView):
     """The officer checks the drafted case note, then approves and submits."""
 
     def render_summary(
-        self, report: WorkItemReport, text: str, errors: list[str]
+        self, report: VisitReport, text: str, errors: list[str]
     ) -> HttpResponse:
         """Show the drafted summary for checking."""
         return self.page(
             "summary.html",
             {
-                "job": _with_visit(report.work_item, self.employee()),
+                "job": _with_visit(report.job, self.employee()),
                 "report": report,
                 "text": text,
                 "errors": errors,
             },
         )
 
-    def drafted(self, report: WorkItemReport) -> bool:
+    def drafted(self, report: VisitReport) -> bool:
         """Return whether the officer has been given a summary to check."""
         return bool(
             self.request.session.get(_summary_key(report)) and report.ai_summary

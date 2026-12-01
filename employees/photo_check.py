@@ -16,7 +16,7 @@ import anthropic
 from django.conf import settings
 from django.core.files.storage import default_storage
 
-from .work_models import WorkItemPhoto, WorkItemReport
+from .job_models import VisitPhoto, VisitReport
 
 logger = logging.getLogger(__name__)
 
@@ -47,13 +47,13 @@ SCHEMA = {
 }
 
 VERDICTS = {
-    "done": WorkItemReport.PhotoCheck.DONE,
-    "not_done": WorkItemReport.PhotoCheck.NOT_DONE,
-    "unsure": WorkItemReport.PhotoCheck.UNSURE,
+    "done": VisitReport.PhotoCheck.DONE,
+    "not_done": VisitReport.PhotoCheck.NOT_DONE,
+    "unsure": VisitReport.PhotoCheck.UNSURE,
 }
 
 
-def _image_block(photo: WorkItemPhoto) -> dict[str, object]:
+def _image_block(photo: VisitPhoto) -> dict[str, object]:
     """Describe a photo for the API, by URL or from local storage."""
     url = photo.image_url
     if url.startswith(("http://", "https://")):
@@ -68,13 +68,13 @@ def _image_block(photo: WorkItemPhoto) -> dict[str, object]:
     }
 
 
-def can_check(report: WorkItemReport) -> bool:
+def can_check(report: VisitReport) -> bool:
     """Return whether the report has both a before and an after photo."""
     tags = set(report.photos.values_list("tag", flat=True))
-    return {WorkItemPhoto.Tag.BEFORE, WorkItemPhoto.Tag.AFTER} <= tags
+    return {VisitPhoto.Tag.BEFORE, VisitPhoto.Tag.AFTER} <= tags
 
 
-def check_photos(report: WorkItemReport) -> bool:
+def check_photos(report: VisitReport) -> bool:
     """Compare the report's photos and save the verdict on the report.
 
     Returns whether a verdict was saved.
@@ -82,10 +82,10 @@ def check_photos(report: WorkItemReport) -> bool:
     if not settings.PHOTO_CHECK or not can_check(report):
         return False
     photos = list(report.photos.order_by("tag", "taken_at"))
-    before = [p for p in photos if p.tag == WorkItemPhoto.Tag.BEFORE]
-    after = [p for p in photos if p.tag == WorkItemPhoto.Tag.AFTER]
+    before = [p for p in photos if p.tag == VisitPhoto.Tag.BEFORE]
+    after = [p for p in photos if p.tag == VisitPhoto.Tag.AFTER]
     text = PROMPT.format(
-        job=report.work_item.issue_type,
+        job=report.job.issue_type,
         outcome=report.get_outcome_display() or "not given",
         work_done=report.work_done.strip() or "not given",
     )

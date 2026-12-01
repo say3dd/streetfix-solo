@@ -16,7 +16,7 @@
 {% block content %}
   <form class="form" enctype="multipart/form-data" method="post" novalidate>
     {% csrf_token %}
-    <div class="draft-note">Draft saved each time you add a photo or submit · Work item {{ job.pk }}</div>
+    <div class="draft-note">Draft saved each time you add a photo or submit · Job {{ job.pk }}</div>
     <h2 class="form-title">Completion report</h2>
     <p class="pad muted small" style="padding-top:2px">{{ job.issue_type.name }} · {{ job.address }}</p>
     {% if not has_before_photo and not report.no_before_photo_reason %}

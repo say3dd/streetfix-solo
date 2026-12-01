@@ -8,7 +8,7 @@ import pytest
 from django.core.cache import cache
 
 from employees import geo
-from employees.work_models import WorkItem
+from employees.job_models import Job
 
 pytestmark = pytest.mark.django_db
 
@@ -19,8 +19,8 @@ def birmingham_depot(settings: Any) -> None:
     settings.FIELD_DEPOT = {"name": "Depot", "lat": 52.4797, "lng": -1.9026}
 
 
-def at(item: WorkItem, lat: str, lng: str) -> WorkItem:
-    """Move a work item to a location."""
+def at(item: Job, lat: str, lng: str) -> Job:
+    """Move a job to a location."""
     item.latitude, item.longitude = Decimal(lat), Decimal(lng)
     item.save(update_fields=("latitude", "longitude"))
     return item
@@ -34,11 +34,11 @@ def test_distance_between_known_points() -> None:
 
 
 def test_day_plan_runs_from_depot_through_each_job(
-    make_work_item: Callable[..., WorkItem],
+    make_job: Callable[..., Job],
 ) -> None:
     """Each job's ETA follows the previous job plus time on site."""
-    first = at(make_work_item(), "52.4900", "-1.9026")
-    second = at(make_work_item(), "52.5000", "-1.9026")
+    first = at(make_job(), "52.4900", "-1.9026")
+    second = at(make_job(), "52.5000", "-1.9026")
 
     plan = geo.plan_day([first, second])
 
@@ -52,11 +52,11 @@ def test_day_plan_runs_from_depot_through_each_job(
 
 
 def test_day_plan_starts_from_the_current_job(
-    make_work_item: Callable[..., WorkItem],
+    make_job: Callable[..., Job],
 ) -> None:
     """When on site, the next job is reached from there, not the depot."""
-    current = at(make_work_item(), "52.5000", "-1.9026")
-    after = at(make_work_item(), "52.5000", "-1.9026")
+    current = at(make_job(), "52.5000", "-1.9026")
+    after = at(make_job(), "52.5000", "-1.9026")
 
     plan = geo.plan_day([current, after], on_site=current)
 
@@ -70,16 +70,16 @@ def test_empty_day_has_no_finish() -> None:
 
 
 def test_address_falls_back_to_coordinates_when_lookups_are_off(
-    make_work_item: Callable[..., WorkItem],
+    make_job: Callable[..., Job],
 ) -> None:
     """Tests and offline set-ups show the coordinates instead."""
-    item = make_work_item()
+    item = make_job()
 
     assert geo.street_address(item) == "51.500000, -0.120000"
 
 
 def test_address_is_looked_up_once_and_cached(
-    make_work_item: Callable[..., WorkItem],
+    make_job: Callable[..., Job],
     settings: Any,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -93,7 +93,7 @@ def test_address_is_looked_up_once_and_cached(
         return "Kingstanding Road, Kingstanding, B44 9AA"
 
     monkeypatch.setattr(geo, "_lookup", fake_lookup)
-    item = make_work_item()
+    item = make_job()
 
     assert geo.street_address(item) == "Kingstanding Road, Kingstanding, B44 9AA"
     assert geo.street_address(item) == "Kingstanding Road, Kingstanding, B44 9AA"
@@ -101,7 +101,7 @@ def test_address_is_looked_up_once_and_cached(
 
 
 def test_failed_lookup_shows_coordinates(
-    make_work_item: Callable[..., WorkItem],
+    make_job: Callable[..., Job],
     settings: Any,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -114,4 +114,4 @@ def test_failed_lookup_shows_coordinates(
 
     monkeypatch.setattr(geo, "_lookup", broken_lookup)
 
-    assert geo.street_address(make_work_item()) == "51.500000, -0.120000"
+    assert geo.street_address(make_job()) == "51.500000, -0.120000"

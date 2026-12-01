@@ -7,8 +7,8 @@ from typing import Any
 from django.db.models import Count, Exists, OuterRef, Q, QuerySet
 from django.utils import timezone
 
+from .job_models import Job, JobAssignment, JobStatus, Priority, Urgency
 from .organisation_models import Department, Employee
-from .work_models import Priority, Urgency, WorkAssignment, WorkItem, WorkItemStatus
 
 WAITING_TOO_LONG = timedelta(days=7)
 PAUSED = ("AWAITING_INFORMATION", "AWAITING_PARTS", "ON_HOLD")
@@ -41,7 +41,7 @@ class WorkforceRow:
     open_jobs: int
     case_officer_jobs: int
     closed_today: int
-    working_on: WorkItem | None
+    working_on: Job | None
 
     @property
     def state(self) -> str:
@@ -63,14 +63,14 @@ def _start_of_today() -> datetime:
 
 def _department_work(
     department: Department, *, with_case_officer: bool | None = None
-) -> QuerySet[WorkItem]:
+) -> QuerySet[Job]:
     """Return the department's work, optionally by whether it has a case officer."""
-    work = WorkItem.objects.filter(issue_type__department=department)
+    work = Job.objects.filter(issue_type__department=department)
     if with_case_officer is None:
         return work
     has_case_officer = Exists(
-        WorkAssignment.objects.filter(
-            work_item=OuterRef("pk"),
+        JobAssignment.objects.filter(
+            job=OuterRef("pk"),
             is_case_officer=True,
             unassigned_at__isnull=True,
         )
@@ -78,7 +78,7 @@ def _department_work(
     return work.filter(has_case_officer if with_case_officer else ~has_case_officer)
 
 
-def _unassigned(department: Department) -> QuerySet[WorkItem]:
+def _unassigned(department: Department) -> QuerySet[Job]:
     """Return triaged, unfinished work with no case officer."""
     return _department_work(department, with_case_officer=False).exclude(
         status__code__in=ENDED + ("SUBMITTED",)
@@ -90,7 +90,7 @@ def needs_case_officer_count(department: Department) -> int:
     return _unassigned(department).filter(status__code="TRIAGED").count()
 
 
-def urgent_unassigned(department: Department, limit: int = 5) -> list[WorkItem]:
+def urgent_unassigned(department: Department, limit: int = 5) -> list[Job]:
     """Return critical or emergency work with no case officer, oldest first."""
     return list(
         _unassigned(department)
@@ -102,7 +102,7 @@ def urgent_unassigned(department: Department, limit: int = 5) -> list[WorkItem]:
 
 def _status_labels() -> dict[str, str]:
     """Return each status's label by code, as named in the admin."""
-    return dict(WorkItemStatus.objects.values_list("code", "label"))
+    return dict(JobStatus.objects.values_list("code", "label"))
 
 
 def _label(options: QuerySet[Any], code: str) -> str:
@@ -115,7 +115,7 @@ def _label(options: QuerySet[Any], code: str) -> str:
 
 def status_label(code: str) -> str:
     """Return a status's label as named in the admin."""
-    return _label(WorkItemStatus.objects.all(), code)
+    return _label(JobStatus.objects.all(), code)
 
 
 def urgent_heading() -> str:
@@ -210,34 +210,34 @@ def needs_attention(department: Department) -> list[Stage]:
 def workforce(department: Department) -> list[WorkforceRow]:
     """List the department's active employees and their current work."""
     open_rows = Q(
-        work_assignments__unassigned_at__isnull=True,
-    ) & ~Q(work_assignments__work_item__status__code__in=ENDED)
+        job_assignments__unassigned_at__isnull=True,
+    ) & ~Q(job_assignments__job__status__code__in=ENDED)
     employees = (
         Employee.objects.filter(department=department, user__is_active=True)
         .annotate(
-            open_jobs=Count("work_assignments", filter=open_rows),
+            open_jobs=Count("job_assignments", filter=open_rows),
             case_officer_jobs=Count(
-                "work_assignments",
-                filter=open_rows & Q(work_assignments__is_case_officer=True),
+                "job_assignments",
+                filter=open_rows & Q(job_assignments__is_case_officer=True),
             ),
             closed_today=Count(
-                "work_assignments",
+                "job_assignments",
                 filter=Q(
-                    work_assignments__is_case_officer=True,
-                    work_assignments__work_item__status__code="CLOSED",
-                    work_assignments__work_item__ended_at__gte=_start_of_today(),
+                    job_assignments__is_case_officer=True,
+                    job_assignments__job__status__code="CLOSED",
+                    job_assignments__job__ended_at__gte=_start_of_today(),
                 ),
             ),
         )
         .order_by("-open_jobs", "name")
     )
     in_progress = {
-        row.employee_id: row.work_item
-        for row in WorkAssignment.objects.filter(
+        row.employee_id: row.job
+        for row in JobAssignment.objects.filter(
             employee__in=employees,
             unassigned_at__isnull=True,
-            work_item__status__code="IN_PROGRESS",
-        ).select_related("work_item__issue_type", "work_item__status")
+            job__status__code="IN_PROGRESS",
+        ).select_related("job__issue_type", "job__status")
     }
     return [
         WorkforceRow(

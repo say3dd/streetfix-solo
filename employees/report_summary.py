@@ -4,9 +4,9 @@ The answers are turned into a plain written summary. The officer reads,
 edits and approves it before it is saved as a comment on the job.
 """
 
-from .work_models import Priority, WorkItemReport
+from .job_models import Priority, VisitReport
 
-Outcome = WorkItemReport.Outcome
+Outcome = VisitReport.Outcome
 
 
 def _yes_no(value: object) -> str | None:
@@ -17,7 +17,7 @@ def _yes_no(value: object) -> str | None:
     return None
 
 
-def plain_summary(report: WorkItemReport) -> str:
+def plain_summary(report: VisitReport) -> str:
     """Write the report's answers out as a plain case note."""
     answers = report.extra_answers or {}
     lines: list[str] = []

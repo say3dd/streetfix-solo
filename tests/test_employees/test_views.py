@@ -12,19 +12,19 @@ from django.utils import timezone
 
 from employees import geo
 from employees.dispatch import assign_work
+from employees.job_models import Job, JobStatus, Priority
 from employees.organisation_models import Employee
 from employees.views import EmployeeDashboardView
-from employees.work_models import Priority, WorkItem, WorkItemStatus
 
 pytestmark = pytest.mark.django_db
 
 MakeEmployee = Callable[..., Employee]
-MakeWorkItem = Callable[..., WorkItem]
+MakeJob = Callable[..., Job]
 
 
-def set_status(item: WorkItem, code: str) -> WorkItem:
-    """Move a work item to a status directly, for test setup."""
-    item.status = WorkItemStatus.objects.get(code=code)
+def set_status(item: Job, code: str) -> Job:
+    """Move a job to a status directly, for test setup."""
+    item.status = JobStatus.objects.get(code=code)
     item.save(update_fields=("status",))
     return item
 
@@ -122,16 +122,16 @@ def test_dashboard_is_for_managers_only(
 def test_job_flow_counts_each_stage_for_the_department(
     manager_client: Client,
     manager: Employee,
-    make_work_item: MakeWorkItem,
+    make_job: MakeJob,
     make_employee: MakeEmployee,
 ) -> None:
     """Each stage counts the manager's department's jobs only."""
-    make_work_item()
-    set_status(make_work_item(), "TRIAGED")
-    assigned = set_status(make_work_item(), "TRIAGED")
+    make_job()
+    set_status(make_job(), "TRIAGED")
+    assigned = set_status(make_job(), "TRIAGED")
     assign_work(assigned, make_employee("priya"), case_officer=True, dispatcher=manager)
-    set_status(make_work_item(), "AWAITING_PARTS")
-    set_status(make_work_item(issue_code="TREE", department="Parks"), "TRIAGED")
+    set_status(make_job(), "AWAITING_PARTS")
+    set_status(make_job(issue_code="TREE", department="Parks"), "TRIAGED")
 
     counts = flow_counts(manager_client)
 
@@ -142,11 +142,11 @@ def test_job_flow_counts_each_stage_for_the_department(
 
 
 def test_job_flow_uses_status_labels_from_the_admin(
-    manager_client: Client, make_work_item: MakeWorkItem
+    manager_client: Client, make_job: MakeJob
 ) -> None:
     """Renaming a status in the admin renames its stage on the dashboard."""
-    WorkItemStatus.objects.filter(code="SUBMITTED").update(label="New reports")
-    make_work_item()
+    JobStatus.objects.filter(code="SUBMITTED").update(label="New reports")
+    make_job()
 
     counts = flow_counts(manager_client)
 
@@ -155,12 +155,12 @@ def test_job_flow_uses_status_labels_from_the_admin(
 
 
 def test_dashboard_headings_use_option_labels_from_the_admin(
-    manager_client: Client, make_work_item: MakeWorkItem
+    manager_client: Client, make_job: MakeJob
 ) -> None:
     """Renamed priorities and statuses rename the dashboard's warnings."""
     Priority.objects.filter(code="CRITICAL").update(label="Top")
-    WorkItemStatus.objects.filter(code="RESOLVED").update(label="Done")
-    critical = set_status(make_work_item(), "TRIAGED")
+    JobStatus.objects.filter(code="RESOLVED").update(label="Done")
+    critical = set_status(make_job(), "TRIAGED")
     critical.priority = Priority.objects.get(code="CRITICAL")
     critical.save()
 
@@ -173,16 +173,14 @@ def test_dashboard_headings_use_option_labels_from_the_admin(
 
 
 def test_needs_attention_flags_urgent_and_old_unassigned_work(
-    manager_client: Client, make_work_item: MakeWorkItem
+    manager_client: Client, make_job: MakeJob
 ) -> None:
     """Critical work and work waiting over a week without anyone are flagged."""
-    critical = set_status(make_work_item(), "TRIAGED")
+    critical = set_status(make_job(), "TRIAGED")
     critical.priority = Priority.objects.get(code="CRITICAL")
     critical.save(update_fields=("priority",))
-    old = set_status(make_work_item(), "TRIAGED")
-    WorkItem.objects.filter(pk=old.pk).update(
-        created_at=timezone.now() - timedelta(days=8)
-    )
+    old = set_status(make_job(), "TRIAGED")
+    Job.objects.filter(pk=old.pk).update(created_at=timezone.now() - timedelta(days=8))
 
     response = manager_client.get(reverse("employees:dashboard"))
     attention = {stage.label: stage.count for stage in response.context["attention"]}
@@ -195,15 +193,15 @@ def test_needs_attention_flags_urgent_and_old_unassigned_work(
 def test_workforce_shows_open_jobs_and_current_work(
     manager_client: Client,
     manager: Employee,
-    make_work_item: MakeWorkItem,
+    make_job: MakeJob,
     make_employee: MakeEmployee,
 ) -> None:
     """Each employee shows their open jobs and what is in progress."""
     priya = make_employee("priya")
-    current = set_status(make_work_item(), "TRIAGED")
+    current = set_status(make_job(), "TRIAGED")
     assign_work(current, priya, case_officer=True, dispatcher=manager)
     set_status(current, "IN_PROGRESS")
-    helping = set_status(make_work_item(), "TRIAGED")
+    helping = set_status(make_job(), "TRIAGED")
     assign_work(helping, priya, case_officer=False, dispatcher=manager)
 
     response = manager_client.get(reverse("employees:dashboard"))
@@ -216,11 +214,11 @@ def test_workforce_shows_open_jobs_and_current_work(
 
 
 def test_paused_stage_links_to_its_jobs(
-    manager_client: Client, make_work_item: MakeWorkItem
+    manager_client: Client, make_job: MakeJob
 ) -> None:
     """Selecting Paused on the overview lists just the paused jobs."""
-    paused = set_status(make_work_item(), "ON_HOLD")
-    set_status(make_work_item(), "TRIAGED")
+    paused = set_status(make_job(), "ON_HOLD")
+    set_status(make_job(), "TRIAGED")
 
     overview = manager_client.get(reverse("employees:dashboard"))
     link = reverse("employees:dispatch") + "?stage=paused"
@@ -235,10 +233,10 @@ def test_paused_stage_links_to_its_jobs(
 
 
 def test_unknown_stage_shows_all_dispatch(
-    manager_client: Client, make_work_item: MakeWorkItem
+    manager_client: Client, make_job: MakeJob
 ) -> None:
     """An unrecognised stage falls back to the normal dispatch page."""
-    set_status(make_work_item(), "TRIAGED")
+    set_status(make_job(), "TRIAGED")
 
     response = manager_client.get(reverse("employees:dispatch") + "?stage=nope")
 
@@ -248,7 +246,7 @@ def test_unknown_stage_shows_all_dispatch(
 
 def test_job_page_shows_the_street_address(
     manager_client: Client,
-    make_work_item: MakeWorkItem,
+    make_job: MakeJob,
     settings: pytest.FixtureRequest,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -256,7 +254,7 @@ def test_job_page_shows_the_street_address(
     settings.REVERSE_GEOCODING = True  # type: ignore[attr-defined]
     cache.clear()
     monkeypatch.setattr(geo, "_lookup", lambda lat, lng: "Leek Street, Digbeth, B4 7FW")
-    item = set_status(make_work_item(), "TRIAGED")
+    item = set_status(make_job(), "TRIAGED")
 
     content = manager_client.get(
         reverse("employees:dispatch_detail", args=[item.pk])

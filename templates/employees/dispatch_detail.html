@@ -3,16 +3,16 @@
 
 {% load fieldops %}
 
-{% block title %}Job #{{ work_item.pk }}{% endblock %}
+{% block title %}Job #{{ job.pk }}{% endblock %}
 
 {% block heading %}
   <div class="small muted" style="margin-bottom:6px">
-    <a href="{% url 'employees:dispatch' %}">Dispatch</a> / #{{ work_item.pk }}
+    <a href="{% url 'employees:dispatch' %}">Dispatch</a> / #{{ job.pk }}
   </div>
-  <h1>#{{ work_item.pk }} · {{ work_item.issue_type }}</h1>
+  <h1>#{{ job.pk }} · {{ job.issue_type }}</h1>
   <div class="meta">
-    {% priority work_item.priority %} {% status work_item %}
-    <span class="muted small">{{ work_item.issue_type.department }}</span>
+    {% priority job.priority %} {% status job %}
+    <span class="muted small">{{ job.issue_type.department }}</span>
   </div>
 {% endblock heading %}
 
@@ -36,25 +36,25 @@
             {% if not support_count %}<b class="muted">None</b>{% endif %}
           </div>
           <div>
-            <span class="label">Urgency</span><b>{{ work_item.urgency }}</b>
+            <span class="label">Urgency</span><b>{{ job.urgency }}</b>
           </div>
           <div>
-            <span class="label">Reported</span><b>{{ work_item.created_at|date:"d M H:i" }}</b>
-            <div class="small muted">{{ work_item.created_at|timesince }} ago</div>
+            <span class="label">Reported</span><b>{{ job.created_at|date:"d M H:i" }}</b>
+            <div class="small muted">{{ job.created_at|timesince }} ago</div>
           </div>
         </div>
         <div class="card-b">
           <dl class="kv">
             <dt>Issue type</dt>
             <dd>
-              {{ work_item.issue_type }} <span class="muted small">· {{ work_item.issue_type.department }}</span>
+              {{ job.issue_type }} <span class="muted small">· {{ job.issue_type.department }}</span>
             </dd>
             <dt>Location</dt>
             <dd>
               {{ address }}
               <div class="small">
                 <a
-                  href="https://www.google.com/maps/search/?api=1&query={{ work_item.latitude }},{{ work_item.longitude }}"
+                  href="https://www.google.com/maps/search/?api=1&query={{ job.latitude }},{{ job.longitude }}"
                   rel="noopener"
                   target="_blank"
                 >Open in Maps</a>

@@ -1,4 +1,4 @@
-"""Work item, lifecycle, and work-option models."""
+"""Job, lifecycle, and work-option models."""
 
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
@@ -37,21 +37,21 @@ class Urgency(WorkOption):
     guidance = models.TextField()
 
 
-class WorkItemStatus(WorkOption):
-    """A stage in the work item's operational lifecycle."""
+class JobStatus(WorkOption):
+    """A stage in the job's operational lifecycle."""
 
 
 class CancellationReason(WorkOption):
-    """A structured reason for cancelling a work item."""
+    """A structured reason for cancelling a job."""
 
 
-class WorkItem(models.Model):
-    """An internal work item that may have one or more public submissions."""
+class Job(models.Model):
+    """An internal job that may have one or more public submissions."""
 
     issue_type = models.ForeignKey(
         IssueType,
         on_delete=models.PROTECT,
-        related_name="work_items",
+        related_name="jobs",
     )
     latitude = models.DecimalField(
         max_digits=9,
@@ -66,24 +66,24 @@ class WorkItem(models.Model):
     priority = models.ForeignKey(
         Priority,
         on_delete=models.PROTECT,
-        related_name="work_items",
+        related_name="jobs",
     )
     urgency = models.ForeignKey(
         Urgency,
         on_delete=models.PROTECT,
-        related_name="work_items",
+        related_name="jobs",
     )
     status = models.ForeignKey(
-        WorkItemStatus,
+        JobStatus,
         on_delete=models.PROTECT,
-        related_name="work_items",
+        related_name="jobs",
     )
     created_at = models.DateTimeField(auto_now_add=True)
     ended_at = models.DateTimeField(null=True, blank=True)
     cancellation_reason = models.ForeignKey(
         CancellationReason,
         on_delete=models.PROTECT,
-        related_name="cancelled_work_items",
+        related_name="cancelled_jobs",
         null=True,
         blank=True,
     )
@@ -91,19 +91,19 @@ class WorkItem(models.Model):
     cancelled_by = models.ForeignKey(
         Employee,
         on_delete=models.SET_NULL,
-        related_name="cancelled_work_items",
+        related_name="cancelled_jobs",
         null=True,
         blank=True,
     )
 
     class Meta:
-        """Sort work items by most recent creation time."""
+        """Sort jobs by most recent creation time."""
 
         ordering = ("-created_at",)
 
     def __str__(self) -> str:
-        """Return a concise work item identifier."""
-        return f"Work item {self.pk}"
+        """Return a concise job identifier."""
+        return f"Job {self.pk}"
 
     def clean(self) -> None:
         """Validate end-state and cancellation fields."""
@@ -143,7 +143,7 @@ class WorkItem(models.Model):
     @transaction.atomic
     def transition_to(
         self,
-        new_status: WorkItemStatus,
+        new_status: JobStatus,
         *,
         changed_by: Employee | None = None,
         notes: str = "",
@@ -152,12 +152,10 @@ class WorkItem(models.Model):
     ) -> None:
         """Change status and record the transition atomically."""
         if self.pk is None:
-            raise ValueError("A work item must be saved before changing its status.")
+            raise ValueError("A job must be saved before changing its status.")
 
         current = (
-            WorkItem.objects.select_for_update()
-            .select_related("status")
-            .get(pk=self.pk)
+            Job.objects.select_for_update().select_related("status").get(pk=self.pk)
         )
         if current.status_id == new_status.pk:
             return
@@ -188,8 +186,8 @@ class WorkItem(models.Model):
                 "cancelled_by",
             )
         )
-        WorkItemStatusHistory.objects.create(
-            work_item=current,
+        JobStatusChange.objects.create(
+            job=current,
             changed_by=changed_by,
             previous_status=previous_status,
             new_status=new_status,
@@ -198,11 +196,11 @@ class WorkItem(models.Model):
         self.refresh_from_db()
 
 
-class WorkItemStatusHistory(models.Model):
-    """A recorded transition between work item statuses."""
+class JobStatusChange(models.Model):
+    """A recorded transition between job statuses."""
 
-    work_item = models.ForeignKey(
-        WorkItem,
+    job = models.ForeignKey(
+        Job,
         on_delete=models.PROTECT,
         related_name="status_history",
     )
@@ -214,12 +212,12 @@ class WorkItemStatusHistory(models.Model):
         blank=True,
     )
     previous_status = models.ForeignKey(
-        WorkItemStatus,
+        JobStatus,
         on_delete=models.PROTECT,
         related_name="previous_status_changes",
     )
     new_status = models.ForeignKey(
-        WorkItemStatus,
+        JobStatus,
         on_delete=models.PROTECT,
         related_name="new_status_changes",
     )
@@ -236,18 +234,18 @@ class WorkItemStatusHistory(models.Model):
         return f"{self.previous_status} -> {self.new_status}"
 
 
-class WorkItemComment(models.Model):
-    """An internal comment on a work item."""
+class JobComment(models.Model):
+    """An internal comment on a job."""
 
-    work_item = models.ForeignKey(
-        WorkItem,
+    job = models.ForeignKey(
+        Job,
         on_delete=models.PROTECT,
         related_name="comments",
     )
     author = models.ForeignKey(
         Employee,
         on_delete=models.PROTECT,
-        related_name="work_item_comments",
+        related_name="job_comments",
     )
     content = models.TextField()
     created_at = models.DateTimeField(auto_now_add=True)
@@ -258,29 +256,29 @@ class WorkItemComment(models.Model):
         ordering = ("created_at", "pk")
 
     def __str__(self) -> str:
-        """Identify the commented work item."""
-        return f"Comment on work item {self.work_item_id}"
+        """Identify the commented job."""
+        return f"Comment on job {self.job_id}"
 
 
-class WorkAssignment(models.Model):
-    """A period during which an employee works on a work item.
+class JobAssignment(models.Model):
+    """A period during which an employee works on a job.
 
-    Each row is one person on one job, so a work item can have as many
-    people as it needs. At most one open row per work item is the case
+    Each row is one person on one job, so a job can have as many
+    people as it needs. At most one open row per job is the case
     officer, who is responsible for the work; everyone else is support.
     Rows are closed (``unassigned_at``) rather than deleted, so the table
     keeps the full history of who worked on what.
     """
 
-    work_item = models.ForeignKey(
-        WorkItem,
+    job = models.ForeignKey(
+        Job,
         on_delete=models.PROTECT,
         related_name="assignments",
     )
     employee = models.ForeignKey(
         Employee,
         on_delete=models.PROTECT,
-        related_name="work_assignments",
+        related_name="job_assignments",
     )
     is_case_officer = models.BooleanField(default=False)
     assigned_by = models.ForeignKey(
@@ -300,14 +298,14 @@ class WorkAssignment(models.Model):
         ordering = ("assigned_at", "pk")
         constraints = (
             models.UniqueConstraint(
-                fields=("work_item",),
+                fields=("job",),
                 condition=models.Q(unassigned_at__isnull=True, is_case_officer=True),
-                name="one_open_case_officer_per_work_item",
+                name="one_open_case_officer_per_job",
             ),
             models.UniqueConstraint(
-                fields=("work_item", "employee"),
+                fields=("job", "employee"),
                 condition=models.Q(unassigned_at__isnull=True),
-                name="one_open_assignment_per_employee_per_work_item",
+                name="one_open_assignment_per_employee_per_job",
             ),
             models.CheckConstraint(
                 condition=models.Q(unassigned_at__isnull=True)
@@ -317,35 +315,35 @@ class WorkAssignment(models.Model):
         )
 
     def __str__(self) -> str:
-        """Describe who works on which work item."""
+        """Describe who works on which job."""
         role = "case officer" if self.is_case_officer else "support"
-        return f"{self.employee} ({role}) on work item {self.work_item_id}"
+        return f"{self.employee} ({role}) on job {self.job_id}"
 
     @property
     def is_open(self) -> bool:
-        """Return whether the employee is still on the work item."""
+        """Return whether the employee is still on the job."""
         return self.unassigned_at is None
 
     @classmethod
     @transaction.atomic
     def assign(
         cls,
-        work_item: WorkItem,
+        job: Job,
         employee: Employee,
         *,
         case_officer: bool = True,
         assigned_by: Employee | None = None,
         reason: str = "",
-    ) -> WorkAssignment:
-        """Put an employee on a work item as case officer or support.
+    ) -> JobAssignment:
+        """Put an employee on a job as case officer or support.
 
         Making someone case officer closes the previous case officer's row.
         Adding support leaves everyone else on the job. Changing an
         employee's role closes their old row and opens a new one, so the
         history shows when it changed.
         """
-        WorkItem.objects.select_for_update().get(pk=work_item.pk)
-        open_rows = cls.objects.filter(work_item=work_item, unassigned_at__isnull=True)
+        Job.objects.select_for_update().get(pk=job.pk)
+        open_rows = cls.objects.filter(job=job, unassigned_at__isnull=True)
         existing = open_rows.filter(employee=employee).first()
         if existing is not None and existing.is_case_officer == case_officer:
             return existing
@@ -359,7 +357,7 @@ class WorkAssignment(models.Model):
             row.release(reason=reason)
 
         return cls.objects.create(
-            work_item=work_item,
+            job=job,
             employee=employee,
             is_case_officer=case_officer,
             assigned_by=assigned_by,
@@ -367,7 +365,7 @@ class WorkAssignment(models.Model):
         )
 
     def release(self, *, reason: str = "") -> None:
-        """Take the employee off the work item."""
+        """Take the employee off the job."""
         if not self.is_open:
             return
         self.unassigned_at = timezone.now()
@@ -376,8 +374,8 @@ class WorkAssignment(models.Model):
         self.save(update_fields=("unassigned_at", "reason"))
 
 
-class WorkItemReport(models.Model):
-    """An employee's record of one site visit to a work item.
+class VisitReport(models.Model):
+    """An employee's record of one site visit to a job.
 
     A report is a draft until ``submit`` sets ``submitted_at``. It can only be
     submitted with a before photo or a reason why one could not be taken.
@@ -399,15 +397,15 @@ class WorkItemReport(models.Model):
         NOT_DONE = "NOT_DONE", "Doesn't look done"
         UNSURE = "UNSURE", "Can't tell"
 
-    work_item = models.ForeignKey(
-        WorkItem,
+    job = models.ForeignKey(
+        Job,
         on_delete=models.PROTECT,
-        related_name="reports",
+        related_name="visit_reports",
     )
     employee = models.ForeignKey(
         Employee,
         on_delete=models.PROTECT,
-        related_name="work_item_reports",
+        related_name="visit_reports",
     )
     arrived_at = models.DateTimeField(null=True, blank=True)
     submitted_at = models.DateTimeField(null=True, blank=True)
@@ -431,8 +429,8 @@ class WorkItemReport(models.Model):
         ordering = ("arrived_at", "pk")
 
     def __str__(self) -> str:
-        """Identify the reported work item."""
-        return f"Report on work item {self.work_item_id}"
+        """Identify the reported job."""
+        return f"Report on job {self.job_id}"
 
     @property
     def photo_check_tone(self) -> str:
@@ -451,7 +449,7 @@ class WorkItemReport(models.Model):
         """Return whether a before photo is attached."""
         if self.pk is None:
             return False
-        return self.photos.filter(tag=WorkItemPhoto.Tag.BEFORE).exists()
+        return self.photos.filter(tag=VisitPhoto.Tag.BEFORE).exists()
 
     def submission_errors(self) -> dict[str, str]:
         """Return the reasons the report cannot be submitted yet."""
@@ -481,7 +479,7 @@ class WorkItemReport(models.Model):
         self.save(update_fields=("submitted_at",))
 
 
-class WorkItemPhoto(models.Model):
+class VisitPhoto(models.Model):
     """A before or after photo taken by an employee during a visit."""
 
     class Tag(models.TextChoices):
@@ -490,15 +488,15 @@ class WorkItemPhoto(models.Model):
         BEFORE = "BEFORE", "Before"
         AFTER = "AFTER", "After"
 
-    work_item_report = models.ForeignKey(
-        WorkItemReport,
+    visit_report = models.ForeignKey(
+        VisitReport,
         on_delete=models.PROTECT,
         related_name="photos",
     )
     uploaded_by = models.ForeignKey(
         Employee,
         on_delete=models.PROTECT,
-        related_name="work_item_photos",
+        related_name="visit_photos",
     )
     tag = models.CharField(max_length=10, choices=Tag.choices)
     image_url = models.URLField(max_length=2048)
@@ -511,10 +509,10 @@ class WorkItemPhoto(models.Model):
         constraints = (
             models.CheckConstraint(
                 condition=models.Q(tag__in=("BEFORE", "AFTER")),
-                name="work_item_photo_tag_is_before_or_after",
+                name="visit_photo_tag_is_before_or_after",
             ),
         )
 
     def __str__(self) -> str:
         """Describe the photo and its report."""
-        return f"{self.get_tag_display()} photo for report {self.work_item_report_id}"
+        return f"{self.get_tag_display()} photo for report {self.visit_report_id}"

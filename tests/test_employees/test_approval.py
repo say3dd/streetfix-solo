@@ -13,14 +13,14 @@ from django.urls import reverse
 
 from employees import approval, field_work
 from employees.dispatch import assign_work
-from employees.organisation_models import Employee
-from employees.work_models import (
-    WorkItem,
-    WorkItemComment,
-    WorkItemPhoto,
-    WorkItemReport,
-    WorkItemStatus,
+from employees.job_models import (
+    Job,
+    JobComment,
+    JobStatus,
+    VisitPhoto,
+    VisitReport,
 )
+from employees.organisation_models import Employee
 
 pytestmark = pytest.mark.django_db
 
@@ -38,24 +38,22 @@ def officer(make_employee: Callable[..., Employee]) -> Employee:
 
 
 @pytest.fixture
-def job(
-    make_work_item: Callable[..., WorkItem], officer: Employee, manager: Employee
-) -> WorkItem:
+def job(make_job: Callable[..., Job], officer: Employee, manager: Employee) -> Job:
     """Provide fixed work waiting for the manager's approval."""
-    item = make_work_item()
-    item.transition_to(WorkItemStatus.objects.get(code="TRIAGED"))
+    item = make_job()
+    item.transition_to(JobStatus.objects.get(code="TRIAGED"))
     assign_work(item, officer, case_officer=True, dispatcher=manager)
     item.refresh_from_db()
     report = field_work.arrive(item, officer)
     field_work.add_photo(
         report,
         SimpleUploadedFile("site.jpg", b"fake-jpeg-bytes", content_type="image/jpeg"),
-        tag=WorkItemPhoto.Tag.BEFORE,
+        tag=VisitPhoto.Tag.BEFORE,
         employee=officer,
     )
     field_work.start_work(report, officer)
     item.refresh_from_db()
-    report.outcome = WorkItemReport.Outcome.FIXED
+    report.outcome = VisitReport.Outcome.FIXED
     report.work_done = "Cut out and filled the pothole with hot asphalt"
     report.save()
     field_work.submit_report(report, officer)
@@ -63,13 +61,13 @@ def job(
     return item
 
 
-def test_fixed_work_waits_for_approval(job: WorkItem) -> None:
+def test_fixed_work_waits_for_approval(job: Job) -> None:
     """The officer's report leaves fixed work resolved, not closed."""
     assert job.status.code == "RESOLVED"
     assert approval.latest_report(job) is not None
 
 
-def test_approving_closes_the_job(job: WorkItem, manager: Employee) -> None:
+def test_approving_closes_the_job(job: Job, manager: Employee) -> None:
     """Approval closes the job, records who approved it and emails nobody."""
     approval.approve(job, manager, note="Looks good")
 
@@ -84,7 +82,7 @@ def test_approving_closes_the_job(job: WorkItem, manager: Employee) -> None:
 
 
 def test_sending_back_reopens_the_report(
-    job: WorkItem, manager: Employee, officer: Employee
+    job: Job, manager: Employee, officer: Employee
 ) -> None:
     """The officer gets the job back with the report as a draft and a note."""
     approval.send_back(job, manager, note="After photo is missing")
@@ -92,18 +90,18 @@ def test_sending_back_reopens_the_report(
     job.refresh_from_db()
     assert job.status.code == "IN_PROGRESS"
     assert field_work.draft_report(job, officer) is not None
-    comment = WorkItemComment.objects.get(work_item=job)
+    comment = JobComment.objects.get(job=job)
     assert comment.author == manager
     assert "After photo is missing" in comment.content
 
 
-def test_sending_back_needs_a_note(job: WorkItem, manager: Employee) -> None:
+def test_sending_back_needs_a_note(job: Job, manager: Employee) -> None:
     """The officer must be told what to fix."""
     with pytest.raises(ValidationError):
         approval.send_back(job, manager, note="  ")
 
 
-def test_only_resolved_work_can_be_reviewed(job: WorkItem, manager: Employee) -> None:
+def test_only_resolved_work_can_be_reviewed(job: Job, manager: Employee) -> None:
     """Closed work cannot be approved again."""
     approval.approve(job, manager)
     job.refresh_from_db()
@@ -112,9 +110,7 @@ def test_only_resolved_work_can_be_reviewed(job: WorkItem, manager: Employee) ->
         approval.approve(job, manager)
 
 
-def test_job_page_shows_report_and_review(
-    manager_client: Client, job: WorkItem
-) -> None:
+def test_job_page_shows_report_and_review(manager_client: Client, job: Job) -> None:
     """The manager sees the visit report and the review buttons."""
     response = manager_client.get(reverse("employees:dispatch_detail", args=[job.pk]))
 
@@ -124,7 +120,7 @@ def test_job_page_shows_report_and_review(
     assert "Approve and close" in content
 
 
-def test_approving_from_the_job_page(manager_client: Client, job: WorkItem) -> None:
+def test_approving_from_the_job_page(manager_client: Client, job: Job) -> None:
     """Approving from the page closes the job and returns to dispatch."""
     response = manager_client.post(
         reverse("employees:dispatch_detail", args=[job.pk]), {"approve": ""}
@@ -137,7 +133,7 @@ def test_approving_from_the_job_page(manager_client: Client, job: WorkItem) -> N
 
 
 def test_sending_back_without_a_note_shows_an_error(
-    manager_client: Client, job: WorkItem
+    manager_client: Client, job: Job
 ) -> None:
     """The page explains why the job was not sent back."""
     response = manager_client.post(

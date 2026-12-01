@@ -8,10 +8,10 @@ from django.db import models
 
 
 class ReportSubmission(models.Model):
-    """A resident's description of a problem, linked to a work item."""
+    """A resident's description of a problem, linked to a job."""
 
-    work_item = models.ForeignKey(
-        "employees.WorkItem",
+    job = models.ForeignKey(
+        "employees.Job",
         on_delete=models.PROTECT,
         related_name="submissions",
     )
@@ -22,5 +22,5 @@ class ReportSubmission(models.Model):
         ordering = ("-submitted_at",)
 
     def __str__(self) -> str:
-        """Identify the submission and its work item."""
-        return f"Submission {self.pk} for work item {self.work_item_id}"
+        """Identify the submission and its job."""
+        return f"Submission {self.pk} for job {self.job_id}"

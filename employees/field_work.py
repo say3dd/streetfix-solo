@@ -1,6 +1,6 @@
 """Field work: what an officer does on site, from arriving to reporting.
 
-These keep the visit report, its photos and the work item's status in
+These keep the visit report, its photos and the job's status in
 step, so views and other callers do not have to.
 """
 
@@ -19,28 +19,28 @@ from django.db.models import QuerySet
 from django.utils import timezone
 
 from .dispatch import PRIORITY_RANK, URGENCY_RANK, _rank, _status
+from .job_models import Job, JobComment, VisitPhoto, VisitReport
 from .organisation_models import Employee
-from .work_models import WorkItem, WorkItemComment, WorkItemPhoto, WorkItemReport
 
 # Work an officer can still act on. Anything else is paused, finished or
 # waiting on a manager.
 ACTIVE_STATUSES = ("ASSIGNED", "IN_PROGRESS")
 NO_PHOTO_REASON_MIN_LENGTH = 15
 
-# Where each visit outcome leaves the work item.
+# Where each visit outcome leaves the job.
 OUTCOME_STATUS = {
-    WorkItemReport.Outcome.FIXED: "RESOLVED",
-    WorkItemReport.Outcome.NO_FAULT_FOUND: "RESOLVED",
-    WorkItemReport.Outcome.TEMPORARY_FIX: "ON_HOLD",
-    WorkItemReport.Outcome.FURTHER_WORK: "ON_HOLD",
-    WorkItemReport.Outcome.NO_ACCESS: "ON_HOLD",
+    VisitReport.Outcome.FIXED: "RESOLVED",
+    VisitReport.Outcome.NO_FAULT_FOUND: "RESOLVED",
+    VisitReport.Outcome.TEMPORARY_FIX: "ON_HOLD",
+    VisitReport.Outcome.FURTHER_WORK: "ON_HOLD",
+    VisitReport.Outcome.NO_ACCESS: "ON_HOLD",
 }
 
 
-def my_work(employee: Employee) -> QuerySet[WorkItem]:
+def my_work(employee: Employee) -> QuerySet[Job]:
     """Return the active work an employee is on, most pressing first."""
     return (
-        WorkItem.objects.filter(
+        Job.objects.filter(
             assignments__employee=employee,
             assignments__unassigned_at__isnull=True,
             status__code__in=ACTIVE_STATUSES,
@@ -55,48 +55,46 @@ def my_work(employee: Employee) -> QuerySet[WorkItem]:
     )
 
 
-def reported_today(employee: Employee) -> QuerySet[WorkItemReport]:
+def reported_today(employee: Employee) -> QuerySet[VisitReport]:
     """Return the visit reports an employee has submitted today."""
     start = timezone.localtime().replace(hour=0, minute=0, second=0, microsecond=0)
-    return WorkItemReport.objects.filter(
+    return VisitReport.objects.filter(
         employee=employee, submitted_at__gte=start
-    ).select_related("work_item__issue_type", "work_item__status")
+    ).select_related("job__issue_type", "job__status")
 
 
-def is_case_officer(work_item: WorkItem, employee: Employee) -> bool:
-    """Return whether the employee is the work item's current case officer."""
-    return work_item.assignments.filter(
+def is_case_officer(job: Job, employee: Employee) -> bool:
+    """Return whether the employee is the job's current case officer."""
+    return job.assignments.filter(
         employee=employee, is_case_officer=True, unassigned_at__isnull=True
     ).exists()
 
 
-def draft_report(work_item: WorkItem, employee: Employee) -> WorkItemReport | None:
+def draft_report(job: Job, employee: Employee) -> VisitReport | None:
     """Return the employee's unsubmitted report for this visit, if any."""
-    return work_item.reports.filter(
+    return job.visit_reports.filter(
         employee=employee, submitted_at__isnull=True
     ).first()
 
 
-def _check_case_officer(work_item: WorkItem, employee: Employee) -> None:
-    if not is_case_officer(work_item, employee):
+def _check_case_officer(job: Job, employee: Employee) -> None:
+    if not is_case_officer(job, employee):
         raise ValidationError("Only the case officer can do this.")
 
 
-def arrive(work_item: WorkItem, employee: Employee) -> WorkItemReport:
+def arrive(job: Job, employee: Employee) -> VisitReport:
     """Record that the case officer has arrived on site."""
-    _check_case_officer(work_item, employee)
-    if work_item.status.code != "ASSIGNED":
+    _check_case_officer(job, employee)
+    if job.status.code != "ASSIGNED":
         raise ValidationError("You can only arrive at assigned work.")
-    report = draft_report(work_item, employee) or WorkItemReport(
-        work_item=work_item, employee=employee
-    )
+    report = draft_report(job, employee) or VisitReport(job=job, employee=employee)
     if report.arrived_at is None:
         report.arrived_at = timezone.now()
         report.save()
     return report
 
 
-def _store_photo(work_item_id: int, image: UploadedFile[Any]) -> str:
+def _store_photo(job_id: int, image: UploadedFile[Any]) -> str:
     """Save a photo and return its URL.
 
     Photos go to Cloudinary when it is set up, so they survive deploys;
@@ -106,7 +104,7 @@ def _store_photo(work_item_id: int, image: UploadedFile[Any]) -> str:
         try:
             result = cloudinary.uploader.upload(
                 image,
-                folder=f"streetfix/work-photos/{work_item_id}",
+                folder=f"streetfix/work-photos/{job_id}",
                 resource_type="image",
             )
         except cloudinary.exceptions.Error as error:
@@ -116,33 +114,33 @@ def _store_photo(work_item_id: int, image: UploadedFile[Any]) -> str:
         return str(result["secure_url"])
     suffix = Path(image.name or "").suffix.lower() or ".jpg"
     name = default_storage.save(
-        f"work-photos/{work_item_id}/{uuid.uuid4().hex}{suffix}", image
+        f"work-photos/{job_id}/{uuid.uuid4().hex}{suffix}", image
     )
     return default_storage.url(name)
 
 
 def add_photo(
-    report: WorkItemReport, image: UploadedFile[Any], *, tag: str, employee: Employee
-) -> WorkItemPhoto:
+    report: VisitReport, image: UploadedFile[Any], *, tag: str, employee: Employee
+) -> VisitPhoto:
     """Store an uploaded photo and attach it to the report."""
     if report.is_submitted:
         raise ValidationError("This report has already been submitted.")
-    return WorkItemPhoto.objects.create(
-        work_item_report=report,
+    return VisitPhoto.objects.create(
+        visit_report=report,
         uploaded_by=employee,
         tag=tag,
-        image_url=_store_photo(report.work_item_id, image),
+        image_url=_store_photo(report.job_id, image),
     )
 
 
 @transaction.atomic
 def start_work(
-    report: WorkItemReport, employee: Employee, *, no_photo_reason: str = ""
+    report: VisitReport, employee: Employee, *, no_photo_reason: str = ""
 ) -> None:
     """Start work once there is a before photo, or a reason there is none."""
-    work_item = report.work_item
-    _check_case_officer(work_item, employee)
-    if work_item.status.code != "ASSIGNED":
+    job = report.job
+    _check_case_officer(job, employee)
+    if job.status.code != "ASSIGNED":
         raise ValidationError("This work has already started.")
     reason = no_photo_reason.strip()
     if not report.has_before_photo():
@@ -153,40 +151,38 @@ def start_work(
             )
         report.no_before_photo_reason = reason
         report.save(update_fields=("no_before_photo_reason",))
-    work_item.transition_to(
+    job.transition_to(
         _status("IN_PROGRESS"), changed_by=employee, notes="Work started on site"
     )
 
 
 @transaction.atomic
-def submit_report(report: WorkItemReport, employee: Employee) -> None:
-    """Submit the visit report and move the work item on from it."""
-    work_item = report.work_item
-    _check_case_officer(work_item, employee)
-    if work_item.status.code != "IN_PROGRESS":
+def submit_report(report: VisitReport, employee: Employee) -> None:
+    """Submit the visit report and move the job on from it."""
+    job = report.job
+    _check_case_officer(job, employee)
+    if job.status.code != "IN_PROGRESS":
         raise ValidationError("Start the work before reporting on it.")
     report.submit()
-    outcome = WorkItemReport.Outcome(report.outcome)
-    work_item.transition_to(
+    outcome = VisitReport.Outcome(report.outcome)
+    job.transition_to(
         _status(OUTCOME_STATUS[outcome]),
         changed_by=employee,
         notes=f"Visit report: {outcome.label}",
     )
 
 
-def add_comment(work_item: WorkItem, employee: Employee, text: str) -> None:
-    """Leave a comment on the work item for the manager."""
+def add_comment(job: Job, employee: Employee, text: str) -> None:
+    """Leave a comment on the job for the manager."""
     if not text.strip():
         raise ValidationError("Write your comment first.")
-    WorkItemComment.objects.create(
-        work_item=work_item, author=employee, content=text.strip()
-    )
+    JobComment.objects.create(job=job, author=employee, content=text.strip())
 
 
 @transaction.atomic
 def submit_report_with_summary(
-    report: WorkItemReport, employee: Employee, text: str
-) -> WorkItemComment:
+    report: VisitReport, employee: Employee, text: str
+) -> JobComment:
     """Submit the report and leave the officer's approved summary as a comment."""
     text = text.strip()
     if not text:
@@ -194,8 +190,8 @@ def submit_report_with_summary(
     report.ai_summary = text
     report.save(update_fields=("ai_summary",))
     submit_report(report, employee)
-    return WorkItemComment.objects.create(
-        work_item=report.work_item,
+    return JobComment.objects.create(
+        job=report.job,
         author=employee,
         content=f"Visit summary, approved by {employee}:\n\n{text}",
     )

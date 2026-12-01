@@ -21,7 +21,7 @@ from django.conf import settings
 from django.core.cache import cache
 from django.utils import timezone
 
-from .work_models import WorkItem
+from .job_models import Job
 
 logger = logging.getLogger(__name__)
 
@@ -46,7 +46,7 @@ def distance_km(a_lat: float, a_lng: float, b_lat: float, b_lng: float) -> float
     return 2 * 6371 * math.asin(math.sqrt(x))
 
 
-def _coords(item: WorkItem) -> tuple[float, float]:
+def _coords(item: Job) -> tuple[float, float]:
     return float(item.latitude), float(item.longitude)
 
 
@@ -80,7 +80,7 @@ def _travel(km: float) -> tuple[float, float]:
     return road_km, road_km / SPEED_KMH * 60
 
 
-def plan_day(jobs: Sequence[WorkItem], *, on_site: WorkItem | None = None) -> DayPlan:
+def plan_day(jobs: Sequence[Job], *, on_site: Job | None = None) -> DayPlan:
     """Estimate arrival times from the depot through each job and back.
 
     If the officer is already on site at a job, the day continues from
@@ -146,7 +146,7 @@ def _lookup(lat: float, lng: float) -> str:
     return ", ".join(part for part in (street, area, postcode) if part)
 
 
-def street_address(item: WorkItem) -> str:
+def street_address(item: Job) -> str:
     """Return the street address for a job's location, or its coordinates."""
     fallback = f"{item.latitude}, {item.longitude}"
     if not settings.REVERSE_GEOCODING:
@@ -157,7 +157,7 @@ def street_address(item: WorkItem) -> str:
         try:
             address = _lookup(*_coords(item))
         except OSError, ValueError:
-            logger.warning("Address lookup failed for work item %s", item.pk)
+            logger.warning("Address lookup failed for job %s", item.pk)
             return fallback
         cache.set(key, address, timeout=None)
     return address or fallback

@@ -10,16 +10,16 @@ from django.db import IntegrityError, transaction
 from django.db.models.deletion import ProtectedError
 from django.utils import timezone
 
-from employees.organisation_models import Department, Employee, IssueType
-from employees.work_models import (
+from employees.job_models import (
     CancellationReason,
+    Job,
+    JobComment,
+    JobStatus,
+    JobStatusChange,
     Priority,
     Urgency,
-    WorkItem,
-    WorkItemComment,
-    WorkItemStatus,
-    WorkItemStatusHistory,
 )
+from employees.organisation_models import Department, Employee, IssueType
 
 pytestmark = pytest.mark.django_db
 
@@ -41,21 +41,21 @@ def create_employee() -> Employee:
     )
 
 
-def create_work_item() -> WorkItem:
-    """Create a work item in its initial submitted status."""
+def create_job() -> Job:
+    """Create a job in its initial submitted status."""
     department, _ = Department.objects.get_or_create(name="Roads")
     issue_type = IssueType.objects.create(
         department=department,
         name="Pothole",
         code="POTHOLE",
     )
-    return WorkItem.objects.create(
+    return Job.objects.create(
         issue_type=issue_type,
         latitude=Decimal("51.500000"),
         longitude=Decimal("-0.120000"),
         priority=Priority.objects.get(code="NORMAL"),
         urgency=Urgency.objects.get(code="ROUTINE"),
-        status=WorkItemStatus.objects.get(code="SUBMITTED"),
+        status=JobStatus.objects.get(code="SUBMITTED"),
     )
 
 
@@ -105,9 +105,9 @@ def test_issue_type_name_is_unique_within_department() -> None:
         ("longitude", Decimal("180")),
     ),
 )
-def test_work_item_accepts_coordinate_bounds(field_name: str, value: Decimal) -> None:
+def test_job_accepts_coordinate_bounds(field_name: str, value: Decimal) -> None:
     """Coordinate validators accept their inclusive geographic limits."""
-    item = create_work_item()
+    item = create_job()
     setattr(item, field_name, value)
 
     item.full_clean()
@@ -122,11 +122,11 @@ def test_work_item_accepts_coordinate_bounds(field_name: str, value: Decimal) ->
         ("longitude", Decimal("180.000001")),
     ),
 )
-def test_work_item_rejects_coordinates_outside_bounds(
+def test_job_rejects_coordinates_outside_bounds(
     field_name: str, value: Decimal
 ) -> None:
     """Coordinate validators reject values just outside their geographic limits."""
-    item = create_work_item()
+    item = create_job()
     setattr(item, field_name, value)
 
     with pytest.raises(ValidationError) as error:
@@ -155,7 +155,7 @@ def test_fixed_option_rows_are_seeded_with_editable_labels() -> None:
         "URGENT",
         "EMERGENCY",
     }
-    assert set(WorkItemStatus.objects.values_list("code", flat=True)) == {
+    assert set(JobStatus.objects.values_list("code", flat=True)) == {
         "SUBMITTED",
         "TRIAGED",
         "ASSIGNED",
@@ -186,8 +186,8 @@ def test_fixed_option_rows_are_seeded_with_editable_labels() -> None:
 
 def test_other_cancellation_reason_requires_notes() -> None:
     """Cancellation with OTHER cannot be saved without explanatory notes."""
-    item = create_work_item()
-    item.status = WorkItemStatus.objects.get(code="CANCELLED")
+    item = create_job()
+    item.status = JobStatus.objects.get(code="CANCELLED")
     item.ended_at = item.created_at
     item.cancellation_reason = CancellationReason.objects.get(code="OTHER")
 
@@ -200,8 +200,8 @@ def test_other_cancellation_reason_requires_notes() -> None:
 def test_status_transition_records_history_and_end_time() -> None:
     """A cancellation records its reason, actor, timestamp, and status history."""
     employee = create_employee()
-    item = create_work_item()
-    cancelled = WorkItemStatus.objects.get(code="CANCELLED")
+    item = create_job()
+    cancelled = JobStatus.objects.get(code="CANCELLED")
     reason = CancellationReason.objects.get(code="DUPLICATE")
     before_transition = timezone.now()
 
@@ -214,7 +214,7 @@ def test_status_transition_records_history_and_end_time() -> None:
     after_transition = timezone.now()
     item.refresh_from_db()
 
-    history = WorkItemStatusHistory.objects.get(work_item=item)
+    history = JobStatusChange.objects.get(job=item)
     assert item.status == cancelled
     assert item.ended_at is not None
     assert item.cancellation_reason == reason
@@ -227,12 +227,12 @@ def test_status_transition_records_history_and_end_time() -> None:
     assert before_transition <= item.ended_at <= after_transition
 
     with pytest.raises(ValidationError, match="cannot be reopened"):
-        item.transition_to(WorkItemStatus.objects.get(code="CLOSED"))
+        item.transition_to(JobStatus.objects.get(code="CLOSED"))
 
 
 def test_same_status_transition_does_not_create_history() -> None:
-    """A no-op transition leaves the persisted work item and history unchanged."""
-    item = create_work_item()
+    """A no-op transition leaves the persisted job and history unchanged."""
+    item = create_job()
 
     item.transition_to(item.status)
     item.refresh_from_db()
@@ -242,20 +242,20 @@ def test_same_status_transition_does_not_create_history() -> None:
     assert item.cancellation_reason is None
     assert item.cancellation_notes == ""
     assert item.cancelled_by is None
-    assert not WorkItemStatusHistory.objects.filter(work_item=item).exists()
+    assert not JobStatusChange.objects.filter(job=item).exists()
 
 
 @pytest.mark.parametrize(
     ("terminal_code", "attempted_code"),
     (("CLOSED", "SUBMITTED"), ("CANCELLED", "CLOSED")),
 )
-def test_terminal_work_item_cannot_transition_to_another_status(
+def test_terminal_job_cannot_transition_to_another_status(
     terminal_code: str,
     attempted_code: str,
 ) -> None:
-    """Closed and cancelled work items cannot be reopened or otherwise changed."""
-    item = create_work_item()
-    terminal_status = WorkItemStatus.objects.get(code=terminal_code)
+    """Closed and cancelled jobs cannot be reopened or otherwise changed."""
+    item = create_job()
+    terminal_status = JobStatus.objects.get(code=terminal_code)
 
     if terminal_code == "CANCELLED":
         item.transition_to(
@@ -266,7 +266,7 @@ def test_terminal_work_item_cannot_transition_to_another_status(
         item.transition_to(terminal_status)
 
     history_before = list(
-        WorkItemStatusHistory.objects.filter(work_item=item).values_list(
+        JobStatusChange.objects.filter(job=item).values_list(
             "previous_status_id",
             "new_status_id",
             "notes",
@@ -274,13 +274,13 @@ def test_terminal_work_item_cannot_transition_to_another_status(
     )
 
     with pytest.raises(ValidationError, match="cannot be reopened"):
-        item.transition_to(WorkItemStatus.objects.get(code=attempted_code))
+        item.transition_to(JobStatus.objects.get(code=attempted_code))
 
     item.refresh_from_db()
     assert item.status == terminal_status
     assert (
         list(
-            WorkItemStatusHistory.objects.filter(work_item=item).values_list(
+            JobStatusChange.objects.filter(job=item).values_list(
                 "previous_status_id",
                 "new_status_id",
                 "notes",
@@ -294,33 +294,33 @@ def test_status_transition_rolls_back_if_history_cannot_be_written(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A failed history write rolls back the status update."""
-    item = create_work_item()
+    item = create_job()
 
     def fail_history_write(**kwargs: object) -> None:
         raise RuntimeError("history write failed")
 
     monkeypatch.setattr(
-        WorkItemStatusHistory.objects,
+        JobStatusChange.objects,
         "create",
         fail_history_write,
     )
 
     with pytest.raises(RuntimeError, match="history write failed"):
-        item.transition_to(WorkItemStatus.objects.get(code="CLOSED"))
+        item.transition_to(JobStatus.objects.get(code="CLOSED"))
 
     item.refresh_from_db()
     assert item.status.code == "SUBMITTED"
     assert item.ended_at is None
-    assert not WorkItemStatusHistory.objects.filter(work_item=item).exists()
+    assert not JobStatusChange.objects.filter(job=item).exists()
 
 
 def test_other_cancellation_reason_is_rejected_by_transition() -> None:
     """The transition operation enforces cancellation notes."""
-    item = create_work_item()
+    item = create_job()
 
     with pytest.raises(ValidationError) as error:
         item.transition_to(
-            WorkItemStatus.objects.get(code="CANCELLED"),
+            JobStatus.objects.get(code="CANCELLED"),
             cancellation_reason=CancellationReason.objects.get(code="OTHER"),
             cancellation_notes=" \n\t",
         )
@@ -328,15 +328,15 @@ def test_other_cancellation_reason_is_rejected_by_transition() -> None:
     assert "cancellation_notes" in error.value.message_dict
     item.refresh_from_db()
     assert item.status.code == "SUBMITTED"
-    assert not WorkItemStatusHistory.objects.filter(work_item=item).exists()
+    assert not JobStatusChange.objects.filter(job=item).exists()
 
 
 def test_closed_transition_sets_ended_at_without_cancellation_data() -> None:
-    """Closing a work item records its end time without a cancel reason."""
-    item = create_work_item()
+    """Closing a job records its end time without a cancel reason."""
+    item = create_job()
     before_transition = timezone.now()
 
-    item.transition_to(WorkItemStatus.objects.get(code="CLOSED"))
+    item.transition_to(JobStatus.objects.get(code="CLOSED"))
     after_transition = timezone.now()
     item.refresh_from_db()
 
@@ -344,38 +344,38 @@ def test_closed_transition_sets_ended_at_without_cancellation_data() -> None:
     assert before_transition <= item.ended_at <= after_transition
     assert item.cancellation_reason is None
     assert item.cancelled_by is None
-    history = WorkItemStatusHistory.objects.get(work_item=item)
+    history = JobStatusChange.objects.get(job=item)
     assert history.previous_status.code == "SUBMITTED"
     assert history.new_status.code == "CLOSED"
     assert history.changed_by is None
     assert history.notes == ""
 
 
-def test_work_item_deletion_is_protected_by_comments_and_status_history() -> None:
-    """Comments and status history retain their work item."""
+def test_job_deletion_is_protected_by_comments_and_status_history() -> None:
+    """Comments and status history retain their job."""
     employee = create_employee()
-    item = create_work_item()
-    WorkItemComment.objects.create(
-        work_item=item,
+    item = create_job()
+    JobComment.objects.create(
+        job=item,
         author=employee,
         content="Inspected the location.",
     )
-    item.transition_to(WorkItemStatus.objects.get(code="TRIAGED"))
+    item.transition_to(JobStatus.objects.get(code="TRIAGED"))
 
     with pytest.raises(ProtectedError):
         item.delete()
 
-    assert WorkItem.objects.filter(pk=item.pk).exists()
-    assert WorkItemComment.objects.filter(work_item=item).count() == 1
-    assert WorkItemStatusHistory.objects.filter(work_item=item).count() == 1
+    assert Job.objects.filter(pk=item.pk).exists()
+    assert JobComment.objects.filter(job=item).count() == 1
+    assert JobStatusChange.objects.filter(job=item).count() == 1
 
 
 def test_employee_offboarding_clears_contact_details_but_keeps_attribution() -> None:
     """Offboarding disables login and clears PII without deleting work attribution."""
     employee = create_employee()
     assert employee.user.has_usable_password()
-    WorkItemComment.objects.create(
-        work_item=create_work_item(),
+    JobComment.objects.create(
+        job=create_job(),
         author=employee,
         content="Inspected the location.",
     )
@@ -392,7 +392,7 @@ def test_employee_offboarding_clears_contact_details_but_keeps_attribution() -> 
     assert employee.user.last_name == ""
     assert employee.user.username.startswith("offboarded-")
     assert employee.user.has_usable_password() is False
-    assert WorkItemComment.objects.get(author=employee).content == (
+    assert JobComment.objects.get(author=employee).content == (
         "Inspected the location."
     )
 
@@ -405,4 +405,4 @@ def test_employees_app_models_have_permissions() -> None:
         )
     )
 
-    assert {"add_workitem", "change_workitem", "add_workassignment"} <= codenames
+    assert {"add_job", "change_job", "add_jobassignment"} <= codenames

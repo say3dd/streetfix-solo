@@ -16,7 +16,7 @@
     <div class="chips">{% officer_status job %}{% priority job.priority %}</div>
     <h2>{{ job.issue_type.name }}</h2>
     <div class="addr">{{ job.address }}</div>
-    <div class="ref">Work item {{ job.pk }} · {{ job.issue_type.department }}</div>
+    <div class="ref">Job {{ job.pk }} · {{ job.issue_type.department }}</div>
     <div class="nav-row">
       {% include "employees/officer/includes/navigate.html" %}
 

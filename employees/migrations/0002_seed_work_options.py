@@ -1,4 +1,4 @@
-"""Seed the fixed work item option codes."""
+"""Seed the fixed job option codes."""
 
 from django.db import migrations
 
@@ -42,7 +42,7 @@ def seed_options(apps, schema_editor):
     """Create the fixed option rows with their default labels and guidance."""
     Priority = apps.get_model("employees", "Priority")
     Urgency = apps.get_model("employees", "Urgency")
-    WorkItemStatus = apps.get_model("employees", "WorkItemStatus")
+    JobStatus = apps.get_model("employees", "JobStatus")
     CancellationReason = apps.get_model("employees", "CancellationReason")
 
     Priority.objects.bulk_create(
@@ -57,8 +57,8 @@ def seed_options(apps, schema_editor):
             for code, label, guidance in URGENCIES
         ]
     )
-    WorkItemStatus.objects.bulk_create(
-        [WorkItemStatus(code=code, label=label) for code, label in STATUSES]
+    JobStatus.objects.bulk_create(
+        [JobStatus(code=code, label=label) for code, label in STATUSES]
     )
     CancellationReason.objects.bulk_create(
         [
@@ -73,7 +73,7 @@ def unseed_options(apps, schema_editor):
     for model_name, rows in (
         ("Priority", PRIORITIES),
         ("Urgency", URGENCIES),
-        ("WorkItemStatus", STATUSES),
+        ("JobStatus", STATUSES),
         ("CancellationReason", CANCELLATION_REASONS),
     ):
         model = apps.get_model("employees", model_name)

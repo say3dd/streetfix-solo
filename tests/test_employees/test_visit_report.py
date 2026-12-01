@@ -6,26 +6,26 @@ import pytest
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 
+from employees.job_models import Job, VisitPhoto, VisitReport
 from employees.organisation_models import Employee
-from employees.work_models import WorkItem, WorkItemPhoto, WorkItemReport
 
 pytestmark = pytest.mark.django_db
 
 PHOTO_URL = "https://example.com/photo.jpg"
 
-MakeReport = Callable[..., WorkItemReport]
+MakeReport = Callable[..., VisitReport]
 
 
 @pytest.fixture
 def make_report(
     make_employee: Callable[..., Employee],
-    make_work_item: Callable[..., WorkItem],
+    make_job: Callable[..., Job],
 ) -> MakeReport:
-    """Provide a factory for draft reports on new work items."""
+    """Provide a factory for draft reports on new jobs."""
 
-    def make(**fields: object) -> WorkItemReport:
-        return WorkItemReport.objects.create(
-            work_item=make_work_item(),
+    def make(**fields: object) -> VisitReport:
+        return VisitReport.objects.create(
+            job=make_job(),
             employee=make_employee(),
             **fields,
         )
@@ -33,10 +33,10 @@ def make_report(
     return make
 
 
-def add_photo(report: WorkItemReport, tag: str) -> WorkItemPhoto:
+def add_photo(report: VisitReport, tag: str) -> VisitPhoto:
     """Attach a photo to a report."""
-    return WorkItemPhoto.objects.create(
-        work_item_report=report,
+    return VisitPhoto.objects.create(
+        visit_report=report,
         uploaded_by=report.employee,
         tag=tag,
         image_url=PHOTO_URL,
@@ -54,7 +54,7 @@ def test_new_report_is_a_draft(make_report: MakeReport) -> None:
 def test_submit_with_before_photo(make_report: MakeReport) -> None:
     """A complete report with a before photo can be submitted."""
     report = make_report(outcome="FIXED", work_done="Filled and sealed pothole")
-    add_photo(report, WorkItemPhoto.Tag.BEFORE)
+    add_photo(report, VisitPhoto.Tag.BEFORE)
 
     report.submit()
 
@@ -76,7 +76,7 @@ def test_submit_with_reason_instead_of_before_photo(make_report: MakeReport) -> 
 def test_cannot_submit_without_before_photo_or_reason(make_report: MakeReport) -> None:
     """The before photo rule blocks submission."""
     report = make_report(outcome="FIXED", work_done="Filled pothole")
-    add_photo(report, WorkItemPhoto.Tag.AFTER)
+    add_photo(report, VisitPhoto.Tag.AFTER)
 
     with pytest.raises(ValidationError) as error:
         report.submit()
