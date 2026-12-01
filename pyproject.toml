@@ -104,7 +104,7 @@ filterwarnings = ["ignore:No directory at:UserWarning"]
 
 [tool.coverage.run]
 # Restrict measurement exclusively to these directories
-source = ["config", "employees", "intake"]
+source = ["config", "employees", "user_reports"]
 
 # Patterns to exclude from coverage measurement
 omit = [

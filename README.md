@@ -61,6 +61,8 @@ uv run djlint templates --lint
 uv run djlint templates --check
 ```
 
+GitHub Actions (`.github/workflows/ci.yml`) runs the same checks on every pull request and push to `main`: ruff, mypy and djLint, a check for missing migrations, and pytest with coverage against a PostgreSQL 18 service container.
+
 Settings are split into `base`, `development`, `testing` and `production` under `config/settings/`. Tests use the testing settings, which turn off address lookups, photo uploads and the AI check. Postgres must be running (`docker compose up -d`) before you run them. To start with a fresh database, run `docker compose down -v`.
 
 ## Still to rebuild
@@ -68,7 +70,7 @@ Settings are split into `base`, `development`, `testing` and `production` under 
 1. **Intake, the rest.** Residents check their report's progress, and an AI assistant fills in the same form for people who prefer to chat.
 2. **Triage.** Staff turn user reports into jobs, set priority and urgency, link duplicates and pass jobs to dispatch.
 3. **Analytics.** Trends in volumes, response times and outcomes.
-4. **Deployment.** Docker, Terraform, GitHub Actions and monitoring.
+4. **Deployment.** A Docker image, Terraform for cloud hosting, and monitoring. CI on GitHub Actions is done.
 
 ## Licence and origin
 
