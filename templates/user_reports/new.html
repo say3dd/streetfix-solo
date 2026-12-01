@@ -1,0 +1,176 @@
+{% extends "base.html" %}
+
+{% load static %}
+
+{% block title %}Report a problem · {{ site_name }}{% endblock title %}
+
+{% block extra_head %}
+  <link
+    crossorigin=""
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    rel="stylesheet"
+  >
+  <link href="{% static 'css/user-reports.css' %}" rel="stylesheet">
+{% endblock extra_head %}
+
+{% block content %}
+  <div class="report-page">
+    <h1 class="uk-h2 uk-margin-small-bottom">Report a problem</h1>
+    <p class="uk-text-muted uk-margin-remove-top">
+      Potholes, broken street lights, fly-tipping and more. It takes about two minutes.
+    </p>
+
+    {% if form.non_field_errors %}
+      <div class="uk-alert-danger" uk-alert>
+        {% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}
+      </div>
+    {% endif %}
+
+    <form
+      class="uk-form-stacked"
+      enctype="multipart/form-data"
+      method="post"
+      novalidate
+    >
+      {% csrf_token %}
+
+      <div class="uk-card uk-card-default uk-card-body uk-margin">
+        <h2 class="uk-h4 uk-margin-small-bottom">What</h2>
+        <div class="uk-margin">
+          <label class="uk-form-label" for="{{ form.issue_type.id_for_label }}">{{ form.issue_type.label }}</label>
+          <div class="uk-form-controls">
+            <select
+              id="{{ form.issue_type.id_for_label }}"
+              class="uk-select{% if form.issue_type.errors %}
+                       uk-form-danger{% endif %}"
+              name="{{ form.issue_type.html_name }}"
+            >
+              {% for value, label in form.issue_type.field.choices %}
+                <option
+                  value="{{ value }}"
+                  {% if form.issue_type.value|stringformat:"s" == value|stringformat:"s" %}selected{% endif %}
+                >{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          {% for error in form.issue_type.errors %}<div class="uk-text-danger uk-text-small">{{ error }}</div>{% endfor %}
+        </div>
+        <div class="uk-margin">
+          <label class="uk-form-label" for="{{ form.description.id_for_label }}">{{ form.description.label }}</label>
+          <div class="uk-form-controls">
+            <textarea
+              id="{{ form.description.id_for_label }}"
+              class="uk-textarea{% if form.description.errors %}
+                       uk-form-danger{% endif %}"
+              name="{{ form.description.html_name }}"
+              placeholder="{{ form.description.field.widget.attrs.placeholder }}"
+              rows="4"
+            >{{ form.description.value|default_if_none:"" }}</textarea>
+          </div>
+          {% for error in form.description.errors %}<div class="uk-text-danger uk-text-small">{{ error }}</div>{% endfor %}
+        </div>
+      </div>
+
+      <div class="uk-card uk-card-default uk-card-body uk-margin">
+        <h2 class="uk-h4 uk-margin-small-bottom">Where</h2>
+        <p class="uk-text-small uk-text-muted uk-margin-remove-top">Tap the map to drop a pin, or use your current location.</p>
+        <div
+          id="report-map"
+          class="report-map{% if form.latitude.errors %}
+                   report-map-error{% endif %}"
+          data-lat="{{ map_centre.lat }}"
+          data-lng="{{ map_centre.lng }}"
+        ></div>
+        <div class="uk-flex uk-flex-between uk-flex-middle uk-margin-small-top">
+          <span id="pin-status" class="uk-text-small uk-text-muted">No pin yet</span>
+          <button
+            id="use-location"
+            class="uk-button uk-button-default uk-button-small"
+            type="button"
+          >
+            <span uk-icon="icon: location; ratio: 0.8"></span> Use my location
+          </button>
+        </div>
+        {% for error in form.latitude.errors %}<div class="uk-text-danger uk-text-small">{{ error }}</div>{% endfor %}
+        {{ form.latitude }}
+        {{ form.longitude }}
+        {{ form.location_source }}
+        <div class="uk-margin">
+          <label
+            class="uk-form-label"
+            for="{{ form.location_text.id_for_label }}"
+          >{{ form.location_text.label }}</label>
+          <div class="uk-form-controls">
+            <input
+              id="{{ form.location_text.id_for_label }}"
+              class="uk-input"
+              maxlength="255"
+              name="{{ form.location_text.html_name }}"
+              placeholder="For example: outside 14 Park Road"
+              value="{{ form.location_text.value|default_if_none:'' }}"
+            >
+          </div>
+        </div>
+      </div>
+
+      <div class="uk-card uk-card-default uk-card-body uk-margin">
+        <h2 class="uk-h4 uk-margin-small-bottom">Photos</h2>
+        <p class="uk-text-small uk-text-muted uk-margin-remove-top">Optional, up to 3. They help us judge how urgent it is.</p>
+        <input
+          id="{{ form.photos.id_for_label }}"
+          class="uk-input report-photos"
+          accept="image/*"
+          multiple
+          name="{{ form.photos.html_name }}"
+          type="file"
+        >
+        {% for error in form.photos.errors %}<div class="uk-text-danger uk-text-small">{{ error }}</div>{% endfor %}
+      </div>
+
+      <div class="uk-card uk-card-default uk-card-body uk-margin">
+        <h2 class="uk-h4 uk-margin-small-bottom">Your details</h2>
+        <p class="uk-text-small uk-text-muted uk-margin-remove-top">Optional. Only used to contact you about this report.</p>
+        <div class="uk-grid-small uk-child-width-1-1 uk-child-width-1-3@s" uk-grid>
+          {% for field in form %}
+            {% if field.name == "name" or field.name == "email" or field.name == "phone" %}
+              <div>
+                <label class="uk-form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                <input
+                  id="{{ field.id_for_label }}"
+                  class="uk-input{% if field.errors %}
+                           uk-form-danger{% endif %}"
+                  name="{{ field.html_name }}"
+                  type="{% if field.name == 'email' %}email{% elif field.name == 'phone' %}tel{% else %}text{% endif %}"
+                  value="{{ field.value|default_if_none:'' }}"
+                >
+                {% for error in field.errors %}<div class="uk-text-danger uk-text-small">{{ error }}</div>{% endfor %}
+              </div>
+            {% endif %}
+          {% endfor %}
+        </div>
+        <div class="uk-margin">
+          <label class="uk-text-small">
+            <input
+              class="uk-checkbox"
+              name="{{ form.wants_updates.html_name }}"
+              type="checkbox"
+              {% if form.wants_updates.value %}checked{% endif %}
+            >
+            {{ form.wants_updates.label }}
+          </label>
+          {% for error in form.wants_updates.errors %}<div class="uk-text-danger uk-text-small">{{ error }}</div>{% endfor %}
+        </div>
+      </div>
+
+      <button
+        class="uk-button uk-button-primary uk-button-large uk-width-1-1"
+        type="submit"
+      >Send report</button>
+    </form>
+  </div>
+{% endblock content %}
+
+{% block extra_js %}
+  <script crossorigin="" src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="{% static 'js/report-form.js' %}"></script>
+{% endblock extra_js %}

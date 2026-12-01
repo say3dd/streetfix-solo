@@ -1,0 +1,112 @@
+"""What residents tell the council about problems in the street.
+
+A user report is kept exactly as the resident sent it. Turning it into a
+job is a separate, later step, so ``job`` stays empty until then.
+"""
+
+import secrets
+
+from django.core.validators import MaxValueValidator, MinValueValidator
+from django.db import models
+
+# No 0/O or 1/I/L, so references are easy to read out over the phone.
+REFERENCE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
+REFERENCE_LENGTH = 6
+
+
+def new_reference() -> str:
+    """Return a random public reference such as ``SF-7K2Q9M``."""
+    code = "".join(secrets.choice(REFERENCE_ALPHABET) for _ in range(REFERENCE_LENGTH))
+    return f"SF-{code}"
+
+
+class UserReport(models.Model):
+    """A resident's report of a problem, as they sent it."""
+
+    class LocationSource(models.TextChoices):
+        """How the resident told us where the problem is."""
+
+        PIN = "PIN", "Pin on the map"
+        GPS = "GPS", "Device location"
+
+    class Channel(models.TextChoices):
+        """Where the report came in."""
+
+        FORM = "FORM", "Web form"
+        AI_CHAT = "AI_CHAT", "AI assistant"
+        STAFF = "STAFF", "Entered by staff"
+
+    reference = models.CharField(
+        max_length=12, unique=True, default=new_reference, editable=False
+    )
+    issue_type = models.ForeignKey(
+        "employees.IssueType",
+        on_delete=models.PROTECT,
+        related_name="user_reports",
+    )
+    description = models.TextField()
+    latitude = models.DecimalField(
+        max_digits=9,
+        decimal_places=6,
+        validators=[MinValueValidator(-90), MaxValueValidator(90)],
+    )
+    longitude = models.DecimalField(
+        max_digits=9,
+        decimal_places=6,
+        validators=[MinValueValidator(-180), MaxValueValidator(180)],
+    )
+    location_text = models.CharField(
+        "nearest address or landmark", max_length=255, blank=True
+    )
+    location_source = models.CharField(
+        max_length=10, choices=LocationSource.choices, default=LocationSource.PIN
+    )
+    channel = models.CharField(
+        max_length=10, choices=Channel.choices, default=Channel.FORM
+    )
+    name = models.CharField(max_length=150, blank=True)
+    email = models.EmailField(max_length=254, blank=True)
+    phone = models.CharField(max_length=40, blank=True)
+    wants_updates = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    job = models.ForeignKey(
+        "employees.Job",
+        on_delete=models.PROTECT,
+        related_name="user_reports",
+        null=True,
+        blank=True,
+    )
+
+    class Meta:
+        ordering = ("-created_at",)
+        constraints = (
+            models.CheckConstraint(
+                condition=models.Q(wants_updates=False)
+                | ~models.Q(email="")
+                | ~models.Q(phone=""),
+                name="user_report_updates_need_contact",
+            ),
+        )
+
+    def __str__(self) -> str:
+        """Return the public reference."""
+        return self.reference
+
+
+class UserReportPhoto(models.Model):
+    """A photo a resident attached to their report."""
+
+    user_report = models.ForeignKey(
+        UserReport,
+        on_delete=models.CASCADE,
+        related_name="photos",
+    )
+    image_url = models.URLField(max_length=2048)
+    uploaded_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("uploaded_at", "pk")
+
+    def __str__(self) -> str:
+        """Identify the report the photo belongs to."""
+        return f"Photo for {self.user_report.reference}"

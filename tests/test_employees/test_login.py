@@ -147,7 +147,7 @@ def test_sign_out_returns_to_login(manager_client: Client) -> None:
     """Signing out ends the session and returns to the configured destination."""
     response = manager_client.post(reverse("account_logout"))
 
-    assert response.headers["Location"] == reverse("intake:form_intake")
+    assert response.headers["Location"] == reverse("user_reports:new")
     assert "_auth_user_id" not in manager_client.session
 
 
@@ -165,7 +165,7 @@ def test_sign_out_buttons_go_to_the_home_page(
     """Managers and officers land on the home page, not the admin's page."""
     employee = manager if username == "manager" else make_employee(username)
     client.force_login(employee.user)
-    home = reverse("intake:form_intake")
+    home = reverse("user_reports:new")
 
     content = client.get(reverse(page)).content.decode()
     assert f'name="next" type="hidden" value="{home}"' in content

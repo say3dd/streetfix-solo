@@ -415,7 +415,7 @@ def test_photos_go_to_cloudinary_when_configured(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """With Cloudinary set up, the photo's Cloudinary address is saved."""
-    settings.OFFICER_PHOTOS_ON_CLOUDINARY = True
+    settings.PHOTOS_ON_CLOUDINARY = True
     uploads: list[dict[str, Any]] = []
 
     def fake_upload(file: Any, **options: Any) -> dict[str, str]:
@@ -440,7 +440,7 @@ def test_failed_cloudinary_upload_is_shown_to_the_officer(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """If the upload fails, the officer is told and nothing is saved."""
-    settings.OFFICER_PHOTOS_ON_CLOUDINARY = True
+    settings.PHOTOS_ON_CLOUDINARY = True
 
     def broken_upload(file: Any, **options: Any) -> dict[str, str]:
         raise cloudinary.exceptions.Error("service unavailable")

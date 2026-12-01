@@ -57,7 +57,7 @@
                 <div class="pad small muted">
                   Signed in as <b>{{ request.user.username }}</b>
                 </div>
-                <a class="mi" href="{% url 'intake:form_intake' %}">Back to {{ site_name }}</a>
+                <a class="mi" href="{% url 'user_reports:new' %}">Back to {{ site_name }}</a>
                 {% if request.user.is_staff %}<a
                   class="mi"
                   href="{% url 'admin:index' %}"
@@ -65,7 +65,7 @@
                 <div class="sep"></div>
                 <form action="{% url 'logout' %}" method="post">
                   {% csrf_token %}
-                  <input name="next" type="hidden" value="{% url 'intake:form_intake' %}">
+                  <input name="next" type="hidden" value="{% url 'user_reports:new' %}">
                   <button class="mi danger" type="submit">Sign out</button>
                 </form>
               </div>

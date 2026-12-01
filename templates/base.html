@@ -32,7 +32,7 @@
       uk-navbar
     >
       <div class="uk-navbar-left">
-        <a class="uk-navbar-item uk-logo" href="{% url 'intake:form_intake' %}">
+        <a class="uk-navbar-item uk-logo" href="{% url 'user_reports:new' %}">
           {% if navbar_brand_icon %}
             <span
               class="uk-margin-small-right"
@@ -46,7 +46,7 @@
       {% block navbar_links %}
         <div class="uk-navbar-right">
           <ul class="uk-navbar-nav">
-            <li><a href="{% url 'intake:form_intake' %}">Home</a></li>
+            <li><a href="{% url 'user_reports:new' %}">Report a problem</a></li>
             <li><a href="{% url 'employees:dashboard' %}">Employees</a></li>
           </ul>
         </div>

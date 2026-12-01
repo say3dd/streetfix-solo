@@ -23,8 +23,7 @@ INSTALLED_APPS = [
     "cloudinary",
     # Local
     "employees",
-    # Stand-in for the public reporting app, which is still to be rebuilt.
-    "intake",
+    "user_reports",
 ]
 
 MIDDLEWARE = [
@@ -106,8 +105,8 @@ FIELD_DEPOT = {
 # Look up street addresses for job locations with OpenStreetMap's Nominatim.
 REVERSE_GEOCODING = True
 GEOCODER_USER_AGENT = "StreetFix field app"
-# Store officers' site photos on Cloudinary when it is configured.
-OFFICER_PHOTOS_ON_CLOUDINARY = bool(os.environ.get("CLOUDINARY_URL"))
+# Store officers' and residents' photos on Cloudinary when it is configured.
+PHOTOS_ON_CLOUDINARY = bool(os.environ.get("CLOUDINARY_URL"))
 # Ask Claude to compare before and after photos when an API key is set.
 PHOTO_CHECK = bool(os.environ.get("ANTHROPIC_API_KEY"))
 

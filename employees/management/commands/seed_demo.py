@@ -24,7 +24,7 @@ from employees.job_models import (
     VisitReport,
 )
 from employees.organisation_models import Department, Employee, IssueType
-from intake.models import ReportSubmission
+from user_reports.models import UserReport
 
 User = get_user_model()
 
@@ -111,7 +111,13 @@ class Command(BaseCommand):
                 urgency=Urgency.objects.get(code=urgency),
                 status=JobStatus.objects.get(code="SUBMITTED"),
             )
-            ReportSubmission.objects.create(job=item, description=description)
+            UserReport.objects.create(
+                job=item,
+                issue_type=item.issue_type,
+                description=description,
+                latitude=item.latitude,
+                longitude=item.longitude,
+            )
             if triage:
                 item.transition_to(
                     JobStatus.objects.get(code="TRIAGED"),
@@ -189,9 +195,29 @@ class Command(BaseCommand):
         report.save()
         field_work.submit_report(report, tom)
 
+        # New reports from residents that nobody has turned into jobs yet.
+        UserReport.objects.create(
+            issue_type=issue_types["FLY_TIPPING"],
+            description="Sofa and broken fridge left on the corner by the park gate.",
+            latitude=Decimal("52.4763"),
+            longitude=Decimal("-1.8921"),
+            location_text="Corner of Park Road and Mill Lane",
+            name="Sam Reid",
+            email="sam.reid@example.com",
+            wants_updates=True,
+        )
+        UserReport.objects.create(
+            issue_type=issue_types["STREETLIGHT"],
+            description="Street light out completely, the whole stretch is dark.",
+            latitude=Decimal("52.4842"),
+            longitude=Decimal("-1.9048"),
+            location_source=UserReport.LocationSource.GPS,
+        )
+
         self.stdout.write(
             self.style.SUCCESS(
-                "Created a manager (maya), two officers (priya, tom) and 6 jobs. "
+                "Created a manager (maya), two officers (priya, tom), 6 jobs "
+                "and 8 user reports. "
                 f"Sign in with <name>@{EMAIL_DOMAIN}."
             )
         )

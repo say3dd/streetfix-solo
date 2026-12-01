@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+
+{% block title %}Report sent · {{ site_name }}{% endblock title %}
+
+{% block content %}
+  <div class="uk-flex uk-flex-center">
+    <div
+      class="uk-card uk-card-default uk-card-body uk-width-1-2@m uk-text-center"
+    >
+      <span class="uk-text-success" uk-icon="icon: check; ratio: 2"></span>
+      <h1 class="uk-h2 uk-margin-small-top">Thanks, we've got your report</h1>
+      <p>Your reference is</p>
+      <p class="uk-text-large uk-text-bold">{{ report.reference }}</p>
+      <p class="uk-text-muted uk-text-small">
+        {{ report.issue_type }}{% if report.location_text %} · {{ report.location_text }}{% endif %}
+      </p>
+      {% if report.wants_updates %}
+        <p class="uk-text-small">We'll send updates to the contact details you gave us.</p>
+      {% else %}
+        <p class="uk-text-small uk-text-muted">Keep the reference if you want to ask us about it later.</p>
+      {% endif %}
+      <a
+        class="uk-button uk-button-default"
+        href="{% url 'user_reports:new' %}"
+      >Report another problem</a>
+    </div>
+  </div>
+{% endblock content %}

@@ -177,14 +177,14 @@ class JobView(OfficerMixin, View):
         planned = next((job for job in jobs if job.pk == item.pk), None)
         job = planned or _with_visit(item, employee)
         comments = list(item.comments.select_related("author"))
-        submission = item.submissions.order_by("submitted_at").first()
+        first_report = item.user_reports.order_by("created_at").first()
         return self.page(
             "job.html",
             {
                 "job": job,
                 "leg": getattr(job, "leg", None),
                 "on_site_minutes": geo.ON_SITE_MINUTES,
-                "description": submission.description if submission else "",
+                "description": first_report.description if first_report else "",
                 "from_management": [c for c in comments if c.author_id != employee.pk],
                 "mine": [c for c in comments if c.author_id == employee.pk],
                 "form": form or CommentForm(),
