@@ -59,7 +59,7 @@ class SignInView(LoginView):
 
     def get_default_redirect_url(self) -> str:
         """Send managers to the overview and officers to their jobs."""
-        return home_url(self.request.user) or reverse("user_reports:new")
+        return home_url(self.request.user) or reverse("user_reports:home")
 
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         """Use the site's branding name rather than the host name."""

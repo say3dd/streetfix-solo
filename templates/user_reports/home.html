@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+
+{% load static %}
+
+{% block title %}Report a street problem · {{ site_name }}{% endblock title %}
+
+{% block extra_head %}
+  <link href="{% static 'css/user-reports.css' %}" rel="stylesheet">
+{% endblock extra_head %}
+
+{% block content %}
+  <div class="landing">
+    <section class="landing-hero">
+      <h1 class="landing-title">Report a problem near you</h1>
+      <p class="landing-lead">Potholes, broken street lights, fly-tipping and more.</p>
+      <a class="landing-button" href="{% url 'user_reports:new' %}">Start a report</a>
+      <p class="landing-steps">
+        <span>Pick a problem</span>
+        <span aria-hidden="true">→</span>
+        <span>Drop a pin</span>
+        <span aria-hidden="true">→</span>
+        <span>Get a reference number</span>
+      </p>
+    </section>
+
+    {% if issue_types %}
+      <section class="landing-types" aria-labelledby="types-heading">
+        <h2 id="types-heading" class="landing-types-heading">Or start with the problem</h2>
+        <ul class="landing-type-list">
+          {% for issue_type in issue_types %}
+            <li>
+              <a
+                class="landing-type"
+                href="{% url 'user_reports:new' %}?type={{ issue_type.pk }}"
+              >
+                {% include "user_reports/includes/issue_icon.html" with code=issue_type.code %}
+
+                <span>{{ issue_type.name }}</span>
+              </a>
+            </li>
+          {% endfor %}
+        </ul>
+      </section>
+    {% endif %}
+
+    <p class="landing-emergency">
+      <strong>Danger to life? Call <a href="tel:999">999</a>.</strong>
+      Smell gas? Call <a href="tel:08001119999">0800 111 999</a>.
+    </p>
+  </div>
+{% endblock content %}

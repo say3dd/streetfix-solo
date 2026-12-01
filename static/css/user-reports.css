@@ -1,4 +1,4 @@
-/* Public report form: keeps the uikit look, adds the map. */
+/* Public pages: keep the uikit look and theme colours, add the map. */
 .report-page {
   max-width: 720px;
   margin-inline: auto;
@@ -17,4 +17,176 @@
 .report-photos {
   height: auto;
   padding: 8px;
+}
+
+/* ---------- Landing page ---------- */
+.landing {
+  --landing-ink: #0f172a;
+  --landing-muted: #475569;
+  --landing-primary: var(--theme-primary, #2563eb);
+  --landing-tint: #eef3fe;
+  --landing-line: #d8dee8;
+  --landing-focus: #facc15;
+  max-width: 960px;
+  margin-inline: auto;
+  color: var(--landing-ink);
+  text-align: center;
+}
+
+@supports (color: color-mix(in srgb, black, white)) {
+  .landing {
+    --landing-tint: color-mix(in srgb, var(--landing-primary) 8%, white);
+  }
+}
+
+.landing a:focus-visible {
+  outline: 3px solid var(--landing-ink);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 6px var(--landing-focus);
+}
+
+/* Headline, one sentence, one button. */
+.landing-hero {
+  padding: 32px 0 8px;
+}
+
+.landing-title {
+  margin: 0 auto 16px;
+  max-width: 14em;
+  font-size: clamp(2.1rem, 6vw, 3.4rem);
+  font-weight: 800;
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+  color: var(--landing-ink);
+}
+
+.landing-lead {
+  margin: 0 0 32px;
+  font-size: clamp(1.15rem, 2.6vw, 1.4rem);
+  color: var(--landing-muted);
+}
+
+.landing .landing-button {
+  display: inline-block;
+  min-width: 260px;
+  padding: 18px 36px;
+  border-radius: 14px;
+  background: var(--landing-primary);
+  color: #ffffff;
+  font-size: 1.3rem;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background-color 0.15s ease, transform 0.15s ease;
+}
+
+.landing .landing-button:hover {
+  background: #1d4ed8;
+  color: #ffffff;
+  transform: translateY(-1px);
+}
+
+.landing-steps {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 12px;
+  margin: 24px 0 0;
+  font-size: 1rem;
+  color: var(--landing-muted);
+}
+
+/* The only cards: one row of problem types. */
+.landing-types {
+  margin-top: 64px;
+}
+
+.landing-types-heading {
+  margin: 0 0 20px;
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: var(--landing-muted);
+}
+
+.landing-type-list {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.landing-type-list > li {
+  display: flex;
+  flex: 1 1 96px;
+  max-width: 140px;
+  margin: 0;
+}
+
+.landing .landing-type {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  justify-content: center;
+  width: 100%;
+  padding: 18px 10px;
+  border: 2px solid var(--landing-line);
+  border-radius: 18px;
+  background: #ffffff;
+  color: var(--landing-ink);
+  font-size: 1.05rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.landing .landing-type:hover {
+  border-color: var(--landing-primary);
+  background: var(--landing-tint);
+  color: var(--landing-ink);
+}
+
+.landing-type-icon {
+  width: 52px;
+  height: 52px;
+  padding: 12px;
+  border-radius: 50%;
+  background: var(--landing-tint);
+  color: var(--landing-primary);
+}
+
+/* Emergency: one clear line, never hidden. */
+.landing-emergency {
+  display: inline-block;
+  margin: 56px 0 8px;
+  padding: 12px 20px;
+  border-radius: 12px;
+  background: #fef2f2;
+  color: #7f1d1d;
+  font-size: 1.05rem;
+}
+
+.landing-emergency a {
+  color: #b91c1c;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+@media (max-width: 640px) {
+  .landing-hero {
+    padding-top: 8px;
+  }
+
+  .landing .landing-button {
+    display: block;
+    min-width: 0;
+  }
+
+  .landing-type-list > li {
+    flex-basis: calc(50% - 7px);
+    max-width: none;
+  }
 }

@@ -52,12 +52,61 @@ def test_new_reference_is_readable() -> None:
 
 
 @pytest.mark.django_db
-def test_form_is_the_public_home_page(client: Client) -> None:
+def test_form_is_public(client: Client) -> None:
     """Anyone can open the report form without signing in."""
     response = client.get(reverse("user_reports:new"))
 
+    assert reverse("user_reports:new") == "/report/new/"
     assert response.status_code == 200
     assert "user_reports/new.html" in [t.name for t in response.templates]
+
+
+@pytest.mark.django_db
+def test_landing_page_is_the_public_home_page(client: Client) -> None:
+    """The home page explains the site and leads to the form."""
+    response = client.get("/")
+    content = response.content.decode()
+
+    assert response.status_code == 200
+    assert "user_reports/home.html" in [t.name for t in response.templates]
+    assert f'href="{reverse("user_reports:new")}"' in content
+    assert "999" in content
+
+
+def test_landing_page_lists_each_problem_type_once(
+    client: Client, pothole_type: IssueType
+) -> None:
+    """Residents see what they can report, without duplicate names."""
+    parks = Department.objects.create(name="Parks")
+    IssueType.objects.create(department=parks, name="Pothole", code="PATH_POTHOLE")
+    IssueType.objects.create(department=parks, name="Fallen tree", code="TREE")
+
+    response = client.get(reverse("user_reports:home"))
+
+    names = [issue_type.name for issue_type in response.context["issue_types"]]
+    assert names == ["Fallen tree", "Pothole"]
+    assert response.context["issue_types"][1] == pothole_type
+
+
+def test_problem_tiles_open_the_form_with_the_type_chosen(
+    client: Client, pothole_type: IssueType
+) -> None:
+    """Each tile links to the form with its problem type already selected."""
+    home = client.get(reverse("user_reports:home")).content.decode()
+    link = f"{reverse('user_reports:new')}?type={pothole_type.pk}"
+    assert f'href="{link}"' in home
+
+    form = client.get(link).context["form"]
+
+    assert form["issue_type"].value() == pothole_type.pk
+
+
+@pytest.mark.django_db
+def test_form_ignores_a_type_that_is_not_a_number(client: Client) -> None:
+    """A tampered link just shows an empty choice."""
+    form = client.get(f"{reverse('user_reports:new')}?type=abc").context["form"]
+
+    assert form["issue_type"].value() is None
 
 
 def test_minimal_report_is_saved_and_shows_its_reference(

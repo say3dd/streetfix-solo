@@ -18,7 +18,7 @@
 {% block title %}Error {{ status_code }} | {{ site_name }}{% endblock %}
 
 {% block content %}
-  {% firstof link_endpoint "user_reports:new" as target_endpoint %}
+  {% firstof link_endpoint "user_reports:home" as target_endpoint %}
 
   <div
     class="uk-section uk-section-large uk-flex uk-flex-middle uk-flex-center uk-text-center uk-flex-auto"
