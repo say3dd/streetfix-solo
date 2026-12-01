@@ -6,7 +6,7 @@ import pytest
 from django.test import Client
 from django.urls import reverse
 
-from employees.work_models import WorkItem
+from employees.job_models import Job
 from intake.models import ReportSubmission
 
 
@@ -19,14 +19,14 @@ def test_home_page_is_public_and_links_to_staff_sign_in(client: Client) -> None:
     assert reverse("account_login") in response.content.decode()
 
 
-def test_submissions_hang_off_work_items(
-    make_work_item: Callable[..., WorkItem],
+def test_submissions_hang_off_jobs(
+    make_job: Callable[..., Job],
 ) -> None:
     """Officer screens read the resident's description through ``submissions``."""
-    item = make_work_item()
+    item = make_job()
     submission = ReportSubmission.objects.create(
-        work_item=item, description="Pothole by the bus stop"
+        job=item, description="Pothole by the bus stop"
     )
 
     assert list(item.submissions.all()) == [submission]
-    assert str(submission) == f"Submission {submission.pk} for work item {item.pk}"
+    assert str(submission) == f"Submission {submission.pk} for job {item.pk}"

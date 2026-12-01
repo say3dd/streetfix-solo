@@ -22,7 +22,7 @@ This repository is my solo rebuild. It starts with the workforce side, the part 
 
 | Stand-in | Why it exists |
 | --- | --- |
-| `intake.ReportSubmission` (work item, description, time) | Officers see the resident's original description on each job. |
+| `intake.ReportSubmission` (job, description, time) | Officers see the resident's original description on each job. |
 | `intake:form_intake` placeholder home page | The site's "home" link (logo, sign-out, error pages). |
 | `config.context_processors.site_branding` | Page titles and the sidebar show `SITE_NAME`. The theme comes from `static/css/theme.css`. |
 | Staff sign-in with django-allauth (email login, no sign-up) and django-glrm | Every page except sign-in and the home page needs a login. |

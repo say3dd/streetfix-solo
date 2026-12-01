@@ -8,39 +8,39 @@ from django.test import Client
 from django.urls import reverse
 
 from employees.dispatch import assign_work, dispatchable_work, remove_from_work
-from employees.organisation_models import Employee
-from employees.work_models import (
+from employees.job_models import (
+    Job,
+    JobAssignment,
+    JobStatus,
     Priority,
-    WorkAssignment,
-    WorkItem,
-    WorkItemStatus,
 )
+from employees.organisation_models import Employee
 
 pytestmark = pytest.mark.django_db
 
 MakeEmployee = Callable[..., Employee]
-MakeWorkItem = Callable[..., WorkItem]
+MakeJob = Callable[..., Job]
 
 
-def set_status(item: WorkItem, code: str) -> WorkItem:
-    """Move a work item to a status directly, for test setup."""
-    item.status = WorkItemStatus.objects.get(code=code)
+def set_status(item: Job, code: str) -> Job:
+    """Move a job to a status directly, for test setup."""
+    item.status = JobStatus.objects.get(code=code)
     item.save(update_fields=("status",))
     return item
 
 
 @pytest.fixture
-def triaged(make_work_item: MakeWorkItem) -> MakeWorkItem:
-    """Provide a factory for triaged work items."""
+def triaged(make_job: MakeJob) -> MakeJob:
+    """Provide a factory for triaged jobs."""
 
-    def make(**kwargs: object) -> WorkItem:
-        return set_status(make_work_item(**kwargs), "TRIAGED")
+    def make(**kwargs: object) -> Job:
+        return set_status(make_job(**kwargs), "TRIAGED")
 
     return make
 
 
-def open_rows(item: WorkItem) -> list[WorkAssignment]:
-    """Return the work item's current assignments."""
+def open_rows(item: Job) -> list[JobAssignment]:
+    """Return the job's current assignments."""
     return list(item.assignments.filter(unassigned_at__isnull=True))
 
 
@@ -48,7 +48,7 @@ def open_rows(item: WorkItem) -> list[WorkAssignment]:
 
 
 def test_assigning_case_officer_marks_triaged_work_assigned(
-    triaged: MakeWorkItem, make_employee: MakeEmployee, manager: Employee
+    triaged: MakeJob, make_employee: MakeEmployee, manager: Employee
 ) -> None:
     """The first case officer moves the job to Assigned, with history."""
     item = triaged()
@@ -64,7 +64,7 @@ def test_assigning_case_officer_marks_triaged_work_assigned(
 
 
 def test_adding_support_does_not_change_status(
-    triaged: MakeWorkItem, make_employee: MakeEmployee, manager: Employee
+    triaged: MakeJob, make_employee: MakeEmployee, manager: Employee
 ) -> None:
     """Support alone does not make a job assigned."""
     item = triaged()
@@ -76,12 +76,12 @@ def test_adding_support_does_not_change_status(
 
 
 def test_cannot_assign_untriaged_work(
-    make_work_item: MakeWorkItem, make_employee: MakeEmployee, manager: Employee
+    make_job: MakeJob, make_employee: MakeEmployee, manager: Employee
 ) -> None:
     """Submitted work must be triaged first."""
     with pytest.raises(ValidationError):
         assign_work(
-            make_work_item(),
+            make_job(),
             make_employee("priya"),
             case_officer=True,
             dispatcher=manager,
@@ -89,7 +89,7 @@ def test_cannot_assign_untriaged_work(
 
 
 def test_cannot_assign_other_department(
-    triaged: MakeWorkItem, make_employee: MakeEmployee, manager: Employee
+    triaged: MakeJob, make_employee: MakeEmployee, manager: Employee
 ) -> None:
     """Only the responsible department's employees can be assigned."""
     with pytest.raises(ValidationError):
@@ -102,7 +102,7 @@ def test_cannot_assign_other_department(
 
 
 def test_removing_last_case_officer_returns_work_to_triaged(
-    triaged: MakeWorkItem, make_employee: MakeEmployee, manager: Employee
+    triaged: MakeJob, make_employee: MakeEmployee, manager: Employee
 ) -> None:
     """Work with nobody responsible shows up as needing someone again."""
     item = triaged()
@@ -118,7 +118,7 @@ def test_removing_last_case_officer_returns_work_to_triaged(
 
 
 def test_dispatchable_work_is_departmental_and_most_pressing_first(
-    triaged: MakeWorkItem, make_work_item: MakeWorkItem, manager: Employee
+    triaged: MakeJob, make_job: MakeJob, manager: Employee
 ) -> None:
     """Other departments, untriaged and closed work are left out."""
     normal = triaged()
@@ -126,8 +126,8 @@ def test_dispatchable_work_is_departmental_and_most_pressing_first(
     critical.priority = Priority.objects.get(code="CRITICAL")
     critical.save(update_fields=("priority",))
     triaged(issue_code="TREE", department="Parks")
-    make_work_item()
-    set_status(make_work_item(), "CLOSED")
+    make_job()
+    set_status(make_job(), "CLOSED")
 
     work = list(dispatchable_work(manager.department))
 
@@ -157,7 +157,7 @@ def test_dispatch_requires_permission(
 
 def test_dispatch_list_splits_unassigned_and_assigned(
     manager_client: Client,
-    triaged: MakeWorkItem,
+    triaged: MakeJob,
     make_employee: MakeEmployee,
     manager: Employee,
 ) -> None:
@@ -175,7 +175,7 @@ def test_dispatch_list_splits_unassigned_and_assigned(
 
 
 def test_sidebar_counts_jobs_needing_a_case_officer(
-    manager_client: Client, triaged: MakeWorkItem
+    manager_client: Client, triaged: MakeJob
 ) -> None:
     """The manager sidebar links to Dispatch with the waiting count."""
     triaged()
@@ -188,7 +188,7 @@ def test_sidebar_counts_jobs_needing_a_case_officer(
 
 
 def test_assign_page_assigns_case_officer(
-    manager_client: Client, triaged: MakeWorkItem, make_employee: MakeEmployee
+    manager_client: Client, triaged: MakeJob, make_employee: MakeEmployee
 ) -> None:
     """Posting the form puts the employee on the job."""
     item = triaged()
@@ -205,7 +205,7 @@ def test_assign_page_assigns_case_officer(
 
 
 def test_assign_page_only_offers_department_employees(
-    manager_client: Client, triaged: MakeWorkItem, make_employee: MakeEmployee
+    manager_client: Client, triaged: MakeJob, make_employee: MakeEmployee
 ) -> None:
     """Employees from other departments cannot be chosen."""
     item = triaged()
@@ -223,7 +223,7 @@ def test_assign_page_only_offers_department_employees(
 
 def test_remove_button_takes_employee_off(
     manager_client: Client,
-    triaged: MakeWorkItem,
+    triaged: MakeJob,
     make_employee: MakeEmployee,
     manager: Employee,
 ) -> None:
@@ -242,7 +242,7 @@ def test_remove_button_takes_employee_off(
 
 
 def test_other_department_work_is_not_found(
-    manager_client: Client, triaged: MakeWorkItem
+    manager_client: Client, triaged: MakeJob
 ) -> None:
     """Dispatchers cannot open another department's job."""
     item = triaged(issue_code="TREE", department="Parks")

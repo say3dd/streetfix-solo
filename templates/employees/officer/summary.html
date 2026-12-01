@@ -16,7 +16,7 @@
 {% block content %}
   <form class="form" method="post" novalidate>
     {% csrf_token %}
-    <div class="draft-note">Last step · Work item {{ job.pk }}</div>
+    <div class="draft-note">Last step · Job {{ job.pk }}</div>
     <h2 class="form-title">Check your summary</h2>
     <p class="pad muted small" style="padding-top:2px">{{ job.issue_type.name }} · {{ job.address }}</p>
     {% if errors %}

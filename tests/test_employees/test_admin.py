@@ -1,4 +1,4 @@
-"""Tests for admin-managed work item transitions."""
+"""Tests for admin-managed job transitions."""
 
 from decimal import Decimal
 
@@ -6,15 +6,15 @@ from django.contrib import admin
 from django.contrib.auth import get_user_model
 from django.test import RequestFactory
 
-from employees.admin import WorkItemAdmin
-from employees.organisation_models import Department, Employee, IssueType
-from employees.work_models import (
+from employees.admin import JobAdmin
+from employees.job_models import (
     CancellationReason,
+    Job,
+    JobStatus,
     Priority,
     Urgency,
-    WorkItem,
-    WorkItemStatus,
 )
+from employees.organisation_models import Department, Employee, IssueType
 
 
 def test_admin_status_change_uses_transition_operation(db: None) -> None:
@@ -31,24 +31,24 @@ def test_admin_status_change_uses_transition_operation(db: None) -> None:
         name="Pothole",
         code="POTHOLE",
     )
-    item = WorkItem.objects.create(
+    item = Job.objects.create(
         issue_type=issue_type,
         latitude=Decimal("51.500000"),
         longitude=Decimal("-0.120000"),
         priority=Priority.objects.get(code="NORMAL"),
         urgency=Urgency.objects.get(code="ROUTINE"),
-        status=WorkItemStatus.objects.get(code="SUBMITTED"),
+        status=JobStatus.objects.get(code="SUBMITTED"),
     )
-    item.status = WorkItemStatus.objects.get(code="CANCELLED")
+    item.status = JobStatus.objects.get(code="CANCELLED")
     item.cancellation_reason = CancellationReason.objects.get(code="OTHER")
     item.cancellation_notes = "The request is outside the service area."
 
-    request = RequestFactory().post("/admin/employees/workitem/")
+    request = RequestFactory().post("/admin/employees/job/")
     request.user = employee.user
-    work_item_admin = WorkItemAdmin(WorkItem, admin.site)
-    form = work_item_admin.get_form(request)(instance=item)
+    job_admin = JobAdmin(Job, admin.site)
+    form = job_admin.get_form(request)(instance=item)
 
-    work_item_admin.save_model(request, item, form, change=True)
+    job_admin.save_model(request, item, form, change=True)
     item.refresh_from_db()
 
     history = item.status_history.get()

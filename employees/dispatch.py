@@ -1,6 +1,6 @@
-"""Dispatch operations: putting employees on work items and taking them off.
+"""Dispatch operations: putting employees on jobs and taking them off.
 
-These keep work assignments and work item status in step, so views and
+These keep work assignments and job status in step, so views and
 other callers do not have to.
 """
 
@@ -8,8 +8,8 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Case, Exists, IntegerField, OuterRef, QuerySet, When
 
+from .job_models import Job, JobAssignment, JobStatus
 from .organisation_models import Department, Employee
-from .work_models import WorkAssignment, WorkItem, WorkItemStatus
 
 ENDED_STATUSES = ("CLOSED", "CANCELLED")
 NOT_YET_TRIAGED = ("SUBMITTED",)
@@ -26,18 +26,18 @@ def _rank(field: str, ranks: dict[str, int]) -> Case:
     )
 
 
-def dispatchable_work(department: Department) -> QuerySet[WorkItem]:
+def dispatchable_work(department: Department) -> QuerySet[Job]:
     """Return a department's triaged, unfinished work, most pressing first.
 
     Each item is annotated with ``has_case_officer``.
     """
-    open_case_officer = WorkAssignment.objects.filter(
-        work_item=OuterRef("pk"),
+    open_case_officer = JobAssignment.objects.filter(
+        job=OuterRef("pk"),
         is_case_officer=True,
         unassigned_at__isnull=True,
     )
     return (
-        WorkItem.objects.filter(issue_type__department=department)
+        Job.objects.filter(issue_type__department=department)
         .exclude(status__code__in=ENDED_STATUSES + NOT_YET_TRIAGED)
         .select_related("issue_type", "priority", "urgency", "status")
         .annotate(
@@ -49,40 +49,40 @@ def dispatchable_work(department: Department) -> QuerySet[WorkItem]:
     )
 
 
-def _status(code: str) -> WorkItemStatus:
-    return WorkItemStatus.objects.get(code=code)
+def _status(code: str) -> JobStatus:
+    return JobStatus.objects.get(code=code)
 
 
-def _check_can_dispatch(work_item: WorkItem) -> None:
-    if work_item.status.code in NOT_YET_TRIAGED:
-        raise ValidationError("Triage this work item before assigning it.")
-    if work_item.status.code in ENDED_STATUSES:
-        raise ValidationError(f"{work_item.status.label} work cannot be assigned.")
+def _check_can_dispatch(job: Job) -> None:
+    if job.status.code in NOT_YET_TRIAGED:
+        raise ValidationError("Triage this job before assigning it.")
+    if job.status.code in ENDED_STATUSES:
+        raise ValidationError(f"{job.status.label} work cannot be assigned.")
 
 
 @transaction.atomic
 def assign_work(
-    work_item: WorkItem,
+    job: Job,
     employee: Employee,
     *,
     case_officer: bool,
     dispatcher: Employee | None,
     reason: str = "",
-) -> WorkAssignment:
-    """Put an employee on a work item and mark triaged work as assigned."""
-    _check_can_dispatch(work_item)
-    if employee.department_id != work_item.issue_type.department_id:
+) -> JobAssignment:
+    """Put an employee on a job and mark triaged work as assigned."""
+    _check_can_dispatch(job)
+    if employee.department_id != job.issue_type.department_id:
         raise ValidationError("Only employees from the responsible department.")
 
-    assignment = WorkAssignment.assign(
-        work_item,
+    assignment = JobAssignment.assign(
+        job,
         employee,
         case_officer=case_officer,
         assigned_by=dispatcher,
         reason=reason,
     )
-    if case_officer and work_item.status.code == "TRIAGED":
-        work_item.transition_to(
+    if case_officer and job.status.code == "TRIAGED":
+        job.transition_to(
             _status("ASSIGNED"),
             changed_by=dispatcher,
             notes=f"Case officer: {employee}",
@@ -92,29 +92,29 @@ def assign_work(
 
 @transaction.atomic
 def remove_from_work(
-    assignment: WorkAssignment,
+    assignment: JobAssignment,
     *,
     dispatcher: Employee | None,
     reason: str = "",
 ) -> None:
-    """Take an employee off a work item.
+    """Take an employee off a job.
 
     Removing the case officer from assigned work returns it to triaged, so
     it shows up as needing someone again.
     """
     assignment.release(reason=reason)
-    work_item = assignment.work_item
-    work_item.refresh_from_db()
-    still_has_case_officer = work_item.assignments.filter(
+    job = assignment.job
+    job.refresh_from_db()
+    still_has_case_officer = job.assignments.filter(
         is_case_officer=True,
         unassigned_at__isnull=True,
     ).exists()
     if (
         assignment.is_case_officer
         and not still_has_case_officer
-        and work_item.status.code == "ASSIGNED"
+        and job.status.code == "ASSIGNED"
     ):
-        work_item.transition_to(
+        job.transition_to(
             _status("TRIAGED"),
             changed_by=dispatcher,
             notes=reason or "Case officer removed",

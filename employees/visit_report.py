@@ -11,9 +11,9 @@ from typing import Any
 from django import forms
 
 from .forms import PhotoField
-from .work_models import Priority, WorkItemPhoto, WorkItemReport
+from .job_models import Priority, VisitPhoto, VisitReport
 
-Outcome = WorkItemReport.Outcome
+Outcome = VisitReport.Outcome
 
 # Outcomes that need the further work section filled in.
 FURTHER_WORK_OUTCOMES = {Outcome.TEMPORARY_FIX, Outcome.FURTHER_WORK, Outcome.NO_ACCESS}
@@ -153,7 +153,7 @@ class VisitReportForm(forms.ModelForm):  # type: ignore[type-arg]
     class Meta:
         """Answers kept in the visit report table's own columns."""
 
-        model = WorkItemReport
+        model = VisitReport
         fields = ("outcome", "findings", "work_done", "materials")
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
@@ -188,16 +188,16 @@ class VisitReportForm(forms.ModelForm):  # type: ignore[type-arg]
             or self.answer("additional_found")
         )
 
-    def save(self, commit: bool = True) -> WorkItemReport:
+    def save(self, commit: bool = True) -> VisitReport:
         """Keep the extra answers alongside the report."""
-        report: WorkItemReport = super().save(commit=False)
+        report: VisitReport = super().save(commit=False)
         report.extra_answers = {name: self.answer(name) for name in self.EXTRA_FIELDS}
         report.further_work_needed = self.needs_further_work
         if commit:
             report.save()
         return report
 
-    def problems(self, report: WorkItemReport) -> list[str]:
+    def problems(self, report: VisitReport) -> list[str]:
         """Return everything that must be fixed before submitting."""
         data = self.cleaned_data
         errors: list[str] = []
@@ -278,7 +278,7 @@ class VisitReportForm(forms.ModelForm):  # type: ignore[type-arg]
             errors.append("Site not left safe — complete the Health & Safety section.")
         return errors
 
-    def _photo_problems(self, report: WorkItemReport, outcome: str) -> list[str]:
+    def _photo_problems(self, report: VisitReport, outcome: str) -> list[str]:
         tags = set(report.photos.values_list("tag", flat=True))
         excused = (
             len((self.cleaned_data.get("photo_exception") or "").strip())
@@ -286,7 +286,7 @@ class VisitReportForm(forms.ModelForm):  # type: ignore[type-arg]
         )
         if excused:
             return []
-        if outcome == Outcome.FIXED and WorkItemPhoto.Tag.AFTER not in tags:
+        if outcome == Outcome.FIXED and VisitPhoto.Tag.AFTER not in tags:
             return ["Add an AFTER photo — or give a photo exception reason."]
         if not tags:
             return [

@@ -8,13 +8,13 @@
   {% for alert in alerts %}
     <a
       class="card"
-      href="{% url 'employees:my_job' alert.work_item_id %}"
+      href="{% url 'employees:my_job' alert.job_id %}"
       style="display:block;
              color:inherit;
              text-decoration:none"
     >
       <div class="row">
-        <b>{{ alert.author }} · {{ alert.work_item.issue_type.name }}</b><span class="muted small">{{ alert.created_at|date:"j M H:i" }}</span>
+        <b>{{ alert.author }} · {{ alert.job.issue_type.name }}</b><span class="muted small">{{ alert.created_at|date:"j M H:i" }}</span>
       </div>
       <div class="small">{{ alert.content }}</div>
     </a>

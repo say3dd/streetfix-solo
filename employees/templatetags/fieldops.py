@@ -4,7 +4,7 @@ from django import template
 from django.utils.html import format_html
 from django.utils.safestring import SafeString
 
-from employees.work_models import Priority, WorkItem
+from employees.job_models import Job, Priority
 
 register = template.Library()
 
@@ -43,12 +43,12 @@ def priority(option: Priority | None) -> SafeString | str:
 
 
 @register.simple_tag
-def status(work_item: WorkItem) -> SafeString:
-    """Render a work item's status as a coloured chip."""
+def status(job: Job) -> SafeString:
+    """Render a job's status as a coloured chip."""
     return format_html(
         '<span class="status s-{}">{}</span>',
-        STATUS_STYLES.get(work_item.status.code, ""),
-        work_item.status.label,
+        STATUS_STYLES.get(job.status.code, ""),
+        job.status.label,
     )
 
 
@@ -57,15 +57,15 @@ OFFICER_STEPS = ("assigned", "arrived", "in_progress")
 
 
 @register.simple_tag
-def officer_status(work_item: WorkItem) -> SafeString:
+def officer_status(job: Job) -> SafeString:
     """Render where the officer is with a job as a coloured chip.
 
-    Arrived is the officer's own step rather than a work item status, so
+    Arrived is the officer's own step rather than a job status, so
     it is named here; the others show the status label from the admin.
     """
-    step = getattr(work_item, "next_step", "")
+    step = getattr(job, "next_step", "")
     style = step if step in OFFICER_STEPS else ""
-    label = "Arrived" if step == "arrived" else work_item.status.label
+    label = "Arrived" if step == "arrived" else job.status.label
     return format_html('<span class="st s-{}">{}</span>', style, label)
 
 

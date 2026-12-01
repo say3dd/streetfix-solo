@@ -7,29 +7,29 @@ import pytest
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
+from employees.job_models import Job, JobAssignment
 from employees.organisation_models import Employee
-from employees.work_models import WorkAssignment, WorkItem
 
 pytestmark = pytest.mark.django_db
 
 MakeEmployee = Callable[..., Employee]
-MakeWorkItem = Callable[..., WorkItem]
+MakeJob = Callable[..., Job]
 
 
-def open_rows(item: WorkItem) -> list[WorkAssignment]:
-    """Return the work item's current assignments."""
+def open_rows(item: Job) -> list[JobAssignment]:
+    """Return the job's current assignments."""
     return list(item.assignments.filter(unassigned_at__isnull=True))
 
 
 def test_assign_makes_case_officer_by_default(
-    make_employee: MakeEmployee, make_work_item: MakeWorkItem
+    make_employee: MakeEmployee, make_job: MakeJob
 ) -> None:
-    """Assigning gives the work item a responsible case officer."""
-    item = make_work_item()
+    """Assigning gives the job a responsible case officer."""
+    item = make_job()
     officer = make_employee("priya")
     manager = make_employee("manager")
 
-    assignment = WorkAssignment.assign(item, officer, assigned_by=manager)
+    assignment = JobAssignment.assign(item, officer, assigned_by=manager)
 
     assert assignment.is_open
     assert assignment.is_case_officer
@@ -37,27 +37,27 @@ def test_assign_makes_case_officer_by_default(
 
 
 def test_support_joins_without_replacing_case_officer(
-    make_employee: MakeEmployee, make_work_item: MakeWorkItem
+    make_employee: MakeEmployee, make_job: MakeJob
 ) -> None:
     """A crew can work one item under a single case officer."""
-    item = make_work_item()
-    lead = WorkAssignment.assign(item, make_employee("priya"))
-    helper = WorkAssignment.assign(item, make_employee("dan"), case_officer=False)
-    second = WorkAssignment.assign(item, make_employee("sam"), case_officer=False)
+    item = make_job()
+    lead = JobAssignment.assign(item, make_employee("priya"))
+    helper = JobAssignment.assign(item, make_employee("dan"), case_officer=False)
+    second = JobAssignment.assign(item, make_employee("sam"), case_officer=False)
 
     assert open_rows(item) == [lead, helper, second]
     assert [row.is_case_officer for row in open_rows(item)] == [True, False, False]
 
 
 def test_new_case_officer_closes_previous_and_keeps_history(
-    make_employee: MakeEmployee, make_work_item: MakeWorkItem
+    make_employee: MakeEmployee, make_job: MakeJob
 ) -> None:
     """Handing over the case keeps support on and records the change."""
-    item = make_work_item()
-    priya = WorkAssignment.assign(item, make_employee("priya"))
-    helper = WorkAssignment.assign(item, make_employee("dan"), case_officer=False)
+    item = make_job()
+    priya = JobAssignment.assign(item, make_employee("priya"))
+    helper = JobAssignment.assign(item, make_employee("dan"), case_officer=False)
 
-    sam = WorkAssignment.assign(item, make_employee("sam"), reason="Priya off sick")
+    sam = JobAssignment.assign(item, make_employee("sam"), reason="Priya off sick")
     priya.refresh_from_db()
 
     assert not priya.is_open
@@ -67,15 +67,15 @@ def test_new_case_officer_closes_previous_and_keeps_history(
 
 
 def test_promoting_support_records_role_change(
-    make_employee: MakeEmployee, make_work_item: MakeWorkItem
+    make_employee: MakeEmployee, make_job: MakeJob
 ) -> None:
     """Support becoming case officer closes both old rows."""
-    item = make_work_item()
-    priya = WorkAssignment.assign(item, make_employee("priya"))
+    item = make_job()
+    priya = JobAssignment.assign(item, make_employee("priya"))
     dan = make_employee("dan")
-    as_support = WorkAssignment.assign(item, dan, case_officer=False)
+    as_support = JobAssignment.assign(item, dan, case_officer=False)
 
-    as_lead = WorkAssignment.assign(item, dan, reason="Priya moved to urgent job")
+    as_lead = JobAssignment.assign(item, dan, reason="Priya moved to urgent job")
     priya.refresh_from_db()
     as_support.refresh_from_db()
 
@@ -86,25 +86,25 @@ def test_promoting_support_records_role_change(
 
 
 def test_repeating_an_assignment_is_a_no_op(
-    make_employee: MakeEmployee, make_work_item: MakeWorkItem
+    make_employee: MakeEmployee, make_job: MakeJob
 ) -> None:
     """Assigning someone to the role they already have changes nothing."""
-    item = make_work_item()
+    item = make_job()
     priya = make_employee("priya")
 
-    first = WorkAssignment.assign(item, priya)
-    again = WorkAssignment.assign(item, priya)
+    first = JobAssignment.assign(item, priya)
+    again = JobAssignment.assign(item, priya)
 
     assert again.pk == first.pk
     assert item.assignments.count() == 1
 
 
 def test_release_ends_assignment(
-    make_employee: MakeEmployee, make_work_item: MakeWorkItem
+    make_employee: MakeEmployee, make_job: MakeJob
 ) -> None:
-    """Releasing takes the employee off the work item."""
-    item = make_work_item()
-    assignment = WorkAssignment.assign(item, make_employee("priya"))
+    """Releasing takes the employee off the job."""
+    item = make_job()
+    assignment = JobAssignment.assign(item, make_employee("priya"))
 
     assignment.release(reason="Re-triaged")
 
@@ -113,42 +113,42 @@ def test_release_ends_assignment(
     assert open_rows(item) == []
 
 
-def test_only_one_open_case_officer_per_work_item(
-    make_employee: MakeEmployee, make_work_item: MakeWorkItem
+def test_only_one_open_case_officer_per_job(
+    make_employee: MakeEmployee, make_job: MakeJob
 ) -> None:
     """The database rejects a second open case officer."""
-    item = make_work_item()
-    WorkAssignment.objects.create(
-        work_item=item, employee=make_employee("priya"), is_case_officer=True
+    item = make_job()
+    JobAssignment.objects.create(
+        job=item, employee=make_employee("priya"), is_case_officer=True
     )
 
     with pytest.raises(IntegrityError), transaction.atomic():
-        WorkAssignment.objects.create(
-            work_item=item, employee=make_employee("dan"), is_case_officer=True
+        JobAssignment.objects.create(
+            job=item, employee=make_employee("dan"), is_case_officer=True
         )
 
 
 def test_employee_cannot_hold_two_open_rows_on_one_item(
-    make_employee: MakeEmployee, make_work_item: MakeWorkItem
+    make_employee: MakeEmployee, make_job: MakeJob
 ) -> None:
     """The database rejects the same person on the same job twice."""
-    item = make_work_item()
+    item = make_job()
     priya = make_employee("priya")
-    WorkAssignment.objects.create(work_item=item, employee=priya)
+    JobAssignment.objects.create(job=item, employee=priya)
 
     with pytest.raises(IntegrityError), transaction.atomic():
-        WorkAssignment.objects.create(work_item=item, employee=priya)
+        JobAssignment.objects.create(job=item, employee=priya)
 
 
 def test_assignment_cannot_end_before_it_starts(
-    make_employee: MakeEmployee, make_work_item: MakeWorkItem
+    make_employee: MakeEmployee, make_job: MakeJob
 ) -> None:
     """The database rejects an end time earlier than the start."""
     now = timezone.now()
 
     with pytest.raises(IntegrityError), transaction.atomic():
-        WorkAssignment.objects.create(
-            work_item=make_work_item(),
+        JobAssignment.objects.create(
+            job=make_job(),
             employee=make_employee("priya"),
             assigned_at=now,
             unassigned_at=now - timedelta(minutes=1),

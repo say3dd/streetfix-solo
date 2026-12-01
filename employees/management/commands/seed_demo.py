@@ -16,14 +16,14 @@ from django.db import transaction
 
 from employees import field_work
 from employees.dispatch import assign_work
-from employees.organisation_models import Department, Employee, IssueType
-from employees.work_models import (
+from employees.job_models import (
+    Job,
+    JobStatus,
     Priority,
     Urgency,
-    WorkItem,
-    WorkItemReport,
-    WorkItemStatus,
+    VisitReport,
 )
+from employees.organisation_models import Department, Employee, IssueType
 from intake.models import ReportSubmission
 
 User = get_user_model()
@@ -88,7 +88,7 @@ class Command(BaseCommand):
 
         manager = self._employee("maya", "Maya Patel", roads, password)
         manager.user.user_permissions.add(
-            Permission.objects.get(codename="add_workassignment")
+            Permission.objects.get(codename="add_jobassignment")
         )
         priya = self._employee("priya", "Priya Shah", roads, password, manager)
         tom = self._employee("tom", "Tom Okafor", roads, password, manager)
@@ -102,19 +102,19 @@ class Command(BaseCommand):
             priority: str = "NORMAL",
             urgency: str = "ROUTINE",
             triage: bool = True,
-        ) -> WorkItem:
-            item = WorkItem.objects.create(
+        ) -> Job:
+            item = Job.objects.create(
                 issue_type=issue_types[code],
                 latitude=Decimal(lat),
                 longitude=Decimal(lng),
                 priority=Priority.objects.get(code=priority),
                 urgency=Urgency.objects.get(code=urgency),
-                status=WorkItemStatus.objects.get(code="SUBMITTED"),
+                status=JobStatus.objects.get(code="SUBMITTED"),
             )
-            ReportSubmission.objects.create(work_item=item, description=description)
+            ReportSubmission.objects.create(job=item, description=description)
             if triage:
                 item.transition_to(
-                    WorkItemStatus.objects.get(code="TRIAGED"),
+                    JobStatus.objects.get(code="TRIAGED"),
                     changed_by=manager,
                     notes="Triaged for the demo",
                 )
@@ -182,7 +182,7 @@ class Command(BaseCommand):
         field_work.start_work(
             report, tom, no_photo_reason="Sign was already removed by the police."
         )
-        report.outcome = WorkItemReport.Outcome.FIXED
+        report.outcome = VisitReport.Outcome.FIXED
         report.findings = "Sign post bent at the base, sign face intact."
         report.work_done = "Replaced the post and refitted the sign."
         report.materials = "1 x 3m sign post, fixings"

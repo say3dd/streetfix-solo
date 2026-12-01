@@ -4,12 +4,12 @@ from typing import Any
 
 from django import forms
 
+from .job_models import Job
 from .organisation_models import Employee
-from .work_models import WorkItem
 
 
 class AssignWorkForm(forms.Form):
-    """Choose who to put on a work item and in what role."""
+    """Choose who to put on a job and in what role."""
 
     ROLE_CHOICES = (
         ("case_officer", "Case officer (responsible for the job)"),
@@ -31,13 +31,13 @@ class AssignWorkForm(forms.Form):
         widget=forms.TextInput(attrs={"placeholder": "Optional, e.g. Priya off sick"}),
     )
 
-    def __init__(self, *args: Any, work_item: WorkItem, **kwargs: Any) -> None:
+    def __init__(self, *args: Any, job: Job, **kwargs: Any) -> None:
         """Limit choices to active employees in the responsible department."""
         super().__init__(*args, **kwargs)
         employee_field = self.fields["employee"]
         assert isinstance(employee_field, forms.ModelChoiceField)  # noqa: S101
         employee_field.queryset = Employee.objects.filter(
-            department_id=work_item.issue_type.department_id,
+            department_id=job.issue_type.department_id,
             user__is_active=True,
         )
 
@@ -48,7 +48,7 @@ class AssignWorkForm(forms.Form):
 
 
 class RemoveFromWorkForm(forms.Form):
-    """Take someone off a work item, with an optional reason."""
+    """Take someone off a job, with an optional reason."""
 
     assignment = forms.IntegerField(widget=forms.HiddenInput)
     reason = forms.CharField(required=False, max_length=500)

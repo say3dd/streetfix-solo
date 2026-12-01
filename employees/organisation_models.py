@@ -7,7 +7,7 @@ from django.db import models, transaction
 
 
 class Department(models.Model):
-    """An organisation unit responsible for work items."""
+    """An organisation unit responsible for jobs."""
 
     name = models.CharField(max_length=150, unique=True)
 
