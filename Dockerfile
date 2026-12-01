@@ -19,6 +19,9 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 
 COPY . .
 
+# Git on Windows can drop the executable bit, so set it here.
+RUN chmod +x /app/docker/entrypoint.sh
+
 # collectstatic needs settings to load, not a real database or secret.
 RUN DJANGO_SETTINGS_MODULE=config.settings.production \
     DJANGO_SECRET_KEY=collectstatic-only \
