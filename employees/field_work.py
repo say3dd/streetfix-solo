@@ -4,15 +4,9 @@ These keep the visit report, its photos and the job's status in
 step, so views and other callers do not have to.
 """
 
-import uuid
-from pathlib import Path
 from typing import Any
 
-import cloudinary.exceptions
-import cloudinary.uploader
-from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.core.files.storage import default_storage
 from django.core.files.uploadedfile import UploadedFile
 from django.db import transaction
 from django.db.models import QuerySet
@@ -21,6 +15,7 @@ from django.utils import timezone
 from .dispatch import PRIORITY_RANK, URGENCY_RANK, _rank, _status
 from .job_models import Job, JobComment, VisitPhoto, VisitReport
 from .organisation_models import Employee
+from .photo_storage import store_photo
 
 # Work an officer can still act on. Anything else is paused, finished or
 # waiting on a manager.
@@ -95,28 +90,8 @@ def arrive(job: Job, employee: Employee) -> VisitReport:
 
 
 def _store_photo(job_id: int, image: UploadedFile[Any]) -> str:
-    """Save a photo and return its URL.
-
-    Photos go to Cloudinary when it is set up, so they survive deploys;
-    otherwise they are saved locally, which is enough for development.
-    """
-    if settings.OFFICER_PHOTOS_ON_CLOUDINARY:
-        try:
-            result = cloudinary.uploader.upload(
-                image,
-                folder=f"streetfix/work-photos/{job_id}",
-                resource_type="image",
-            )
-        except cloudinary.exceptions.Error as error:
-            raise ValidationError(
-                "The photo could not be uploaded. Try again."
-            ) from error
-        return str(result["secure_url"])
-    suffix = Path(image.name or "").suffix.lower() or ".jpg"
-    name = default_storage.save(
-        f"work-photos/{job_id}/{uuid.uuid4().hex}{suffix}", image
-    )
-    return default_storage.url(name)
+    """Save an officer's site photo and return its URL."""
+    return store_photo(f"work-photos/{job_id}", image)
 
 
 def add_photo(

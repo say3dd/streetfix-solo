@@ -46,7 +46,7 @@ class CancellationReason(WorkOption):
 
 
 class Job(models.Model):
-    """An internal job that may have one or more public submissions."""
+    """A piece of council work, which may come from one or more user reports."""
 
     issue_type = models.ForeignKey(
         IssueType,

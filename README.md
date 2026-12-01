@@ -6,6 +6,14 @@ This repository is my solo rebuild. It starts with the workforce side, the part 
 
 ## What's here
 
+The language used throughout the code: a resident sends a **user report**, the council works on a **job**, and an officer records each site **visit**.
+
+**Public report form** (`/`, the `user_reports` app)
+
+- Residents choose the problem type, describe it, drop a pin on the map (or use their device location), add up to 3 photos and optionally leave contact details.
+- Each report gets a readable reference such as `SF-7K2Q9M`, shown on the confirmation page.
+- Reports are saved as `UserReport` and `UserReportPhoto`. Turning a report into a job (triage) isn't built yet, so new reports wait with no job. Staff can read them in the admin.
+
 **Manager pages** (`/employees/`)
 
 - Operations overview: today's job flow by stage, jobs that need attention, and what each officer is working on.
@@ -22,8 +30,6 @@ This repository is my solo rebuild. It starts with the workforce side, the part 
 
 | Stand-in | Why it exists |
 | --- | --- |
-| `intake.ReportSubmission` (job, description, time) | Officers see the resident's original description on each job. |
-| `intake:form_intake` placeholder home page | The site's "home" link (logo, sign-out, error pages). |
 | `config.context_processors.site_branding` | Page titles and the sidebar show `SITE_NAME`. The theme comes from `static/css/theme.css`. |
 | Staff sign-in with django-allauth (email login, no sign-up) and django-glrm | Every page except sign-in and the home page needs a login. |
 
@@ -40,9 +46,9 @@ uv run python manage.py seed_demo
 uv run python manage.py runserver
 ```
 
-`seed_demo` creates a manager (`maya`), two officers (`priya` and `tom`) and six jobs at different stages, from not yet triaged to awaiting approval. Sign in at `/auth/login/` with `<name>@streetfix.test` and the demo password in `employees/management/commands/seed_demo.py`. Every run also marks all accounts' email addresses as verified, so run it again after creating users by hand.
+`seed_demo` creates a manager (`maya`), two officers (`priya` and `tom`), six jobs at different stages from not yet triaged to awaiting approval, and eight user reports: one behind each job and two new ones with no job yet. Sign in at `/auth/login/` with `<name>@streetfix.test` and the demo password in `employees/management/commands/seed_demo.py`. Every run also marks all accounts' email addresses as verified, so run it again after creating users by hand.
 
-Optional settings: `ANTHROPIC_API_KEY` turns on the photo check, and `CLOUDINARY_URL` stores site photos on Cloudinary instead of in `media/`.
+Optional settings: `ANTHROPIC_API_KEY` turns on the photo check, and `CLOUDINARY_URL` stores officers' and residents' photos on Cloudinary instead of in `media/`.
 
 ## Checks
 
@@ -59,8 +65,8 @@ Settings are split into `base`, `development`, `testing` and `production` under 
 
 ## Still to rebuild
 
-1. **Intake.** Residents report a problem with a location and photos, and can check its progress later.
-2. **Triage.** Staff set issue type, priority and urgency, merge duplicates and pass jobs to dispatch.
+1. **Intake, the rest.** Residents check their report's progress, and an AI assistant fills in the same form for people who prefer to chat.
+2. **Triage.** Staff turn user reports into jobs, set priority and urgency, link duplicates and pass jobs to dispatch.
 3. **Analytics.** Trends in volumes, response times and outcomes.
 4. **Deployment.** Docker, Terraform, GitHub Actions and monitoring.
 

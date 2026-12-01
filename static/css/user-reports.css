@@ -1,0 +1,20 @@
+/* Public report form: keeps the uikit look, adds the map. */
+.report-page {
+  max-width: 720px;
+  margin-inline: auto;
+}
+
+.report-map {
+  height: 320px;
+  border: 1px solid #e5e5e5;
+  border-radius: 6px;
+}
+
+.report-map-error {
+  border-color: #f0506e;
+}
+
+.report-photos {
+  height: auto;
+  padding: 8px;
+}

@@ -8,6 +8,7 @@ from django.core.management import call_command
 from employees.field_work import my_work
 from employees.job_models import Job
 from employees.organisation_models import Employee
+from user_reports.models import UserReport
 
 User = get_user_model()
 
@@ -22,6 +23,8 @@ def test_seed_creates_staff_and_jobs_with_verified_emails() -> None:
     assert my_work(Employee.objects.get(user__username="priya")).count() == 2
     assert Job.objects.filter(status__code="RESOLVED").count() == 1
     assert EmailAddress.objects.filter(verified=True).count() == 3
+    assert UserReport.objects.count() == 8
+    assert UserReport.objects.filter(job__isnull=True).count() == 2
 
 
 @pytest.mark.django_db

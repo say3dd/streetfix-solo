@@ -1,0 +1,206 @@
+"""Tests for residents reporting problems."""
+
+import io
+from collections.abc import Callable
+from typing import Any
+
+import pytest
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import IntegrityError
+from django.test import Client
+from django.urls import reverse
+from PIL import Image
+
+from employees.job_models import Job
+from employees.organisation_models import Department, Employee, IssueType
+from user_reports.models import REFERENCE_ALPHABET, UserReport, new_reference
+
+
+def photo(name: str = "pothole.jpg") -> SimpleUploadedFile:
+    """Return a tiny real JPEG upload."""
+    buffer = io.BytesIO()
+    Image.new("RGB", (4, 4), "grey").save(buffer, "JPEG")
+    return SimpleUploadedFile(name, buffer.getvalue(), content_type="image/jpeg")
+
+
+@pytest.fixture
+def pothole_type(db: None) -> IssueType:
+    """Provide an issue type residents can choose."""
+    roads = Department.objects.create(name="Highways")
+    return IssueType.objects.create(department=roads, name="Pothole", code="POTHOLE")
+
+
+@pytest.fixture
+def valid_data(pothole_type: IssueType) -> dict[str, Any]:
+    """Provide the minimum a resident must fill in."""
+    return {
+        "issue_type": pothole_type.pk,
+        "description": "Deep pothole in the left lane outside number 14.",
+        "latitude": "52.478500",
+        "longitude": "-1.911000",
+        "location_source": "PIN",
+    }
+
+
+def test_new_reference_is_readable() -> None:
+    """References use the unambiguous alphabet and a fixed shape."""
+    reference = new_reference()
+
+    assert reference.startswith("SF-")
+    assert len(reference) == 9
+    assert set(reference[3:]) <= set(REFERENCE_ALPHABET)
+
+
+@pytest.mark.django_db
+def test_form_is_the_public_home_page(client: Client) -> None:
+    """Anyone can open the report form without signing in."""
+    response = client.get(reverse("user_reports:new"))
+
+    assert response.status_code == 200
+    assert "user_reports/new.html" in [t.name for t in response.templates]
+
+
+def test_minimal_report_is_saved_and_shows_its_reference(
+    client: Client, valid_data: dict[str, Any]
+) -> None:
+    """A report with what, where and no contact details is accepted."""
+    response = client.post(reverse("user_reports:new"), valid_data, follow=True)
+
+    report = UserReport.objects.get()
+    assert report.job is None
+    assert report.channel == UserReport.Channel.FORM
+    assert report.description == valid_data["description"]
+    assert response.redirect_chain[-1][0] == reverse("user_reports:thanks")
+    assert report.reference in response.content.decode()
+
+
+def test_photos_are_stored_with_the_report(
+    client: Client, valid_data: dict[str, Any]
+) -> None:
+    """Every uploaded photo is saved and linked to the report."""
+    valid_data["photos"] = [photo("a.jpg"), photo("b.jpg")]
+
+    client.post(reverse("user_reports:new"), valid_data)
+
+    report = UserReport.objects.get()
+    urls = [p.image_url for p in report.photos.all()]
+    assert len(urls) == 2
+    assert all(f"report-photos/{report.reference}/" in url for url in urls)
+
+
+def test_more_than_three_photos_are_refused(
+    client: Client, valid_data: dict[str, Any]
+) -> None:
+    """The form limits photos so uploads stay small."""
+    valid_data["photos"] = [photo(f"{n}.jpg") for n in range(4)]
+
+    response = client.post(reverse("user_reports:new"), valid_data)
+
+    assert response.status_code == 200
+    assert "Add up to 3 photos." in response.content.decode()
+    assert not UserReport.objects.exists()
+
+
+def test_files_that_are_not_images_are_refused(
+    client: Client, valid_data: dict[str, Any]
+) -> None:
+    """Only image files can be attached."""
+    valid_data["photos"] = [SimpleUploadedFile("notes.txt", b"not an image")]
+
+    client.post(reverse("user_reports:new"), valid_data)
+
+    assert not UserReport.objects.exists()
+
+
+@pytest.mark.parametrize(
+    ("field", "message"),
+    [
+        ("latitude", "Put a pin on the map where the problem is."),
+        ("description", "This field is required."),
+        ("issue_type", "This field is required."),
+    ],
+)
+def test_what_and_where_are_required(
+    client: Client, valid_data: dict[str, Any], field: str, message: str
+) -> None:
+    """A report needs a type, a description and a pin."""
+    del valid_data[field]
+
+    response = client.post(reverse("user_reports:new"), valid_data)
+
+    assert message in response.content.decode()
+    assert not UserReport.objects.exists()
+
+
+def test_short_descriptions_are_refused(
+    client: Client, valid_data: dict[str, Any]
+) -> None:
+    """A few characters aren't enough for an officer to go on."""
+    valid_data["description"] = "pothole"
+
+    response = client.post(reverse("user_reports:new"), valid_data)
+
+    assert "at least 10 characters" in response.content.decode()
+
+
+def test_updates_need_an_email_or_phone(
+    client: Client, valid_data: dict[str, Any]
+) -> None:
+    """Asking for updates without contact details is caught on the form."""
+    valid_data["wants_updates"] = "on"
+
+    response = client.post(reverse("user_reports:new"), valid_data)
+    assert "Add an email address or phone number" in response.content.decode()
+
+    valid_data["phone"] = "07700 900123"
+    client.post(reverse("user_reports:new"), valid_data)
+    assert UserReport.objects.get().wants_updates
+
+
+def test_database_also_requires_contact_for_updates(pothole_type: IssueType) -> None:
+    """The rule holds even for reports saved outside the form."""
+    with pytest.raises(IntegrityError):
+        UserReport.objects.create(
+            issue_type=pothole_type,
+            description="No way to send these updates",
+            latitude=52,
+            longitude=-1,
+            wants_updates=True,
+        )
+
+
+@pytest.mark.django_db
+def test_thanks_page_without_a_report_goes_back_to_the_form(client: Client) -> None:
+    """The thanks page only shows the report this browser just sent."""
+    response = client.get(reverse("user_reports:thanks"))
+
+    assert response.headers["Location"] == reverse("user_reports:new")
+
+
+def test_officers_see_the_first_report_on_their_job(
+    make_job: Callable[..., Job],
+    make_employee: Callable[..., Employee],
+    client: Client,
+) -> None:
+    """The officer's job page shows what the first resident wrote."""
+    from employees.dispatch import assign_work
+    from employees.job_models import JobStatus
+
+    job = make_job()
+    job.transition_to(JobStatus.objects.get(code="TRIAGED"))
+    officer = make_employee("priya")
+    assign_work(job, officer, case_officer=True, dispatcher=None)
+    for text in ("First: pothole by the bus stop", "Second: still there"):
+        UserReport.objects.create(
+            job=job,
+            issue_type=job.issue_type,
+            description=text,
+            latitude=job.latitude,
+            longitude=job.longitude,
+        )
+    client.force_login(officer.user)
+
+    content = client.get(reverse("employees:my_job", args=[job.pk])).content.decode()
+
+    assert "First: pothole by the bus stop" in content
+    assert "Second: still there" not in content
