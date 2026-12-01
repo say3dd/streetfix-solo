@@ -11,7 +11,8 @@ Class-based views
     1. Add an import:  from other_app.views import Home
     2. Add a URL to urlpatterns:  path('', Home.as_view(), name='home')
 Including another URLconf
-    1. Import the include() function: from django.urls import include, path
+    1. Import the include() function: from django.urls import include, path, re_path
+from django.views.static import serve
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
 
@@ -19,8 +20,11 @@ from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib import admin
 from django.contrib.auth.views import LogoutView
-from django.urls import include, path
+from django.urls import include, path, re_path
+from django.views.static import serve
+from global_login_required import login_not_required
 
+from config.health import healthz
 from employees.views import SignInView
 
 urlpatterns = [
@@ -30,10 +34,21 @@ urlpatterns = [
     path("logout/", LogoutView.as_view(), name="logout"),
     path("auth/", include("allauth.urls")),
     path("site-admin/", admin.site.urls),
+    path("healthz/", login_not_required(healthz), name="healthz"),
 ]
 
-# Serve uploaded photos while developing; production needs real file storage.
+# Serve uploaded photos while developing (static() does nothing unless DEBUG).
 urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+
+# A self-hosted container without Cloudinary serves photos from its volume.
+if settings.SERVE_MEDIA:
+    urlpatterns += [
+        re_path(
+            rf"^{settings.MEDIA_URL.lstrip('/')}(?P<path>.*)$",
+            login_not_required(serve),
+            {"document_root": settings.MEDIA_ROOT},
+        ),
+    ]
 
 
 handler400 = "config.error_handlers.handler400"

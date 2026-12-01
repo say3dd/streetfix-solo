@@ -33,7 +33,34 @@ The language used throughout the code: a resident sends a **user report**, the c
 | `config.context_processors.site_branding` | Page titles and the sidebar show `SITE_NAME`. The theme comes from `static/css/theme.css`. |
 | Staff sign-in with django-allauth (email login, no sign-up) and django-glrm | Every page except sign-in and the home page needs a login. |
 
-## Running it
+## Running it with Docker
+
+The app is published as a Docker image, `ghcr.io/say3dd/streetfix-solo`, with every dependency inside. It needs a PostgreSQL database, and `compose.yaml` runs the two together:
+
+```powershell
+$env:DJANGO_SECRET_KEY = "$(New-Guid)$(New-Guid)"   # or put it in .env
+$env:DJANGO_SEED_DEMO = "true"                       # optional: demo staff, jobs and reports
+docker compose --profile app up -d --wait
+```
+
+Then open http://localhost:8000. The container runs the migrations each time it starts, and data is kept in the `pgdata` (database) and `media` (photos) volumes. To build the image from this folder instead of pulling it, add `--build`. To stop, run `docker compose --profile app down`; adding `-v` also deletes the data.
+
+The image runs `config.settings.production` with gunicorn as a non-root user, and serves static files with WhiteNoise. `/healthz/` returns 200 when the app can reach the database and 503 when it can't, which Docker's own health check and uptime monitors can use. These environment variables control it:
+
+| Variable | Required | Meaning |
+| --- | --- | --- |
+| `DJANGO_SECRET_KEY` | Yes | Signs sessions and tokens. |
+| `DATABASE_URL` | Yes | PostgreSQL connection string. |
+| `ALLOWED_HOSTS` | Yes | Comma-separated host names. |
+| `CSRF_TRUSTED_ORIGINS` | Yes | Comma-separated origins with the scheme. |
+| `DJANGO_HTTPS` | No, default `true` | Redirect to HTTPS and use secure cookies. Set `false` for plain HTTP on a laptop. |
+| `DATABASE_SSL_REQUIRE` | No, default `true` | Require TLS to the database. |
+| `DJANGO_SERVE_MEDIA` | No, default `false` | Serve uploaded photos from the container when there's no Cloudinary. |
+| `DJANGO_MIGRATE` / `DJANGO_SEED_DEMO` | No, `true` / `false` | Run migrations / load the demo data on start. |
+| `WEB_CONCURRENCY` | No, default `2` | Gunicorn worker processes. |
+| `ANTHROPIC_API_KEY`, `CLOUDINARY_URL` | No | AI photo check, and photo storage on Cloudinary. |
+
+## Running it for development
 
 You need Python 3.14, [uv](https://docs.astral.sh/uv/) and Docker. The database is PostgreSQL 18, run from the `db` service in `compose.yaml`. Development and tests both use it, and the tests run in their own `test_streetfix` database.
 
@@ -61,7 +88,10 @@ uv run djlint templates --lint
 uv run djlint templates --check
 ```
 
-GitHub Actions (`.github/workflows/ci.yml`) runs the same checks on every pull request and push to `main`: ruff, mypy and djLint, a check for missing migrations, and pytest with coverage against a PostgreSQL 18 service container.
+GitHub Actions runs the same checks on every pull request and push to `main`:
+
+- **CI** (`.github/workflows/ci.yml`): ruff, mypy and djLint, a check for missing migrations, and pytest with coverage against a PostgreSQL 18 service container.
+- **Docker** (`.github/workflows/docker.yml`): builds the image, starts it with PostgreSQL through `compose.yaml` and checks `/healthz/`, the home page and the sign-in page. On `main` and `v*` tags it then publishes the image to GitHub Container Registry for amd64 and arm64, tagged `latest`, the short commit SHA and the version.
 
 Settings are split into `base`, `development`, `testing` and `production` under `config/settings/`. Tests use the testing settings, which turn off address lookups, photo uploads and the AI check. Postgres must be running (`docker compose up -d`) before you run them. To start with a fresh database, run `docker compose down -v`.
 
@@ -70,7 +100,7 @@ Settings are split into `base`, `development`, `testing` and `production` under 
 1. **Intake, the rest.** Residents check their report's progress, and an AI assistant fills in the same form for people who prefer to chat.
 2. **Triage.** Staff turn user reports into jobs, set priority and urgency, link duplicates and pass jobs to dispatch.
 3. **Analytics.** Trends in volumes, response times and outcomes.
-4. **Deployment.** A Docker image, Terraform for cloud hosting, and monitoring. CI on GitHub Actions is done.
+4. **Deployment.** Terraform for cloud hosting, and monitoring. The Docker image and GitHub Actions are done.
 
 ## Licence and origin
 
