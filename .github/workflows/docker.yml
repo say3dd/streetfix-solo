@@ -1,0 +1,91 @@
+# Build the Docker image on every pull request and smoke-test it with
+# PostgreSQL. On main and version tags, also publish it to GitHub
+# Container Registry as ghcr.io/<owner>/streetfix-solo.
+name: Docker
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docker-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  IMAGE: ghcr.io/${{ github.repository }}
+
+jobs:
+  smoke-test:
+    name: Build and smoke-test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - name: Build image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          load: true
+          tags: streetfix-solo:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Start the app with PostgreSQL
+        env:
+          STREETFIX_IMAGE: streetfix-solo:ci
+          DJANGO_SECRET_KEY: ci-only-not-secret
+          DJANGO_SEED_DEMO: "true"
+        run: docker compose --profile app up -d --no-build --wait --wait-timeout 120
+      - name: Check the health endpoint and pages
+        run: |
+          curl --fail --silent --show-error http://localhost:8000/healthz/
+          curl --fail --silent --show-error --output /dev/null http://localhost:8000/
+          curl --fail --silent --show-error --output /dev/null http://localhost:8000/auth/login/
+      - name: Show app logs
+        if: always()
+        env:
+          STREETFIX_IMAGE: streetfix-solo:ci
+          DJANGO_SECRET_KEY: ci-only-not-secret
+        run: docker compose --profile app logs app
+
+  publish:
+    name: Publish to GitHub Container Registry
+    if: github.event_name == 'push'
+    needs: smoke-test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-qemu-action@v4
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Work out image tags
+        id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ${{ env.IMAGE }}
+          tags: |
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=sha,format=short
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+      - name: Build and push (amd64 and arm64)
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
