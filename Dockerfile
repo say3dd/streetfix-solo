@@ -30,6 +30,29 @@ RUN DJANGO_SETTINGS_MODULE=config.settings.production \
     CSRF_TRUSTED_ORIGINS=http://localhost \
     /app/.venv/bin/python manage.py collectstatic --noinput
 
+# ---- Dev: Django's live-reloading server, with the code mounted in ----
+# Used by the `dev` service in compose.yaml; never published. The virtualenv
+# lives outside /app so mounting the project folder doesn't hide it.
+FROM python:3.14-slim AS dev
+
+COPY --from=ghcr.io/astral-sh/uv:0.13.2 /uv /uvx /bin/
+
+ENV UV_LINK_MODE=copy \
+    UV_PYTHON_DOWNLOADS=0 \
+    UV_PROJECT_ENVIRONMENT=/opt/venv \
+    PATH="/opt/venv/bin:$PATH" \
+    PYTHONUNBUFFERED=1 \
+    DJANGO_SETTINGS_MODULE=config.settings.development
+
+WORKDIR /app
+
+COPY pyproject.toml uv.lock ./
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv sync --frozen --no-install-project
+
+EXPOSE 8000
+CMD ["sh", "-c", "python manage.py migrate --noinput && python manage.py seed_demo && exec python manage.py runserver 0.0.0.0:8000"]
+
 # ---- Runtime: just Python, the virtualenv and the app ----
 FROM python:3.14-slim AS runtime
 

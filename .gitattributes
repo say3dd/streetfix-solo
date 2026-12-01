@@ -1,3 +1,5 @@
 # Shell scripts run inside Linux containers, so keep Unix line endings.
 *.sh text eol=lf
 Dockerfile text eol=lf
+# Read inside the pgAdmin container; a Windows line ending would end up in the password.
+docker/pgadmin/* text eol=lf

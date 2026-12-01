@@ -34,6 +34,32 @@ The language used throughout the code: a resident sends a **user report**, the c
 | `config.context_processors.site_branding` | Page titles and the sidebar show `SITE_NAME`. The theme comes from `static/css/theme.css`. |
 | Staff sign-in with django-allauth (email login, no sign-up) and django-glrm | Every page except sign-in and the home page needs a login. |
 
+## Quick start
+
+You only need Docker Desktop. From this folder:
+
+```powershell
+.\run.ps1
+```
+
+That starts PostgreSQL, pgAdmin and Django's development server in Docker, applies migrations and loads the demo data. Saving a file reloads the server.
+
+- The app: http://localhost:8000
+- The database in your browser (pgAdmin, already connected, no login): http://localhost:5050
+
+Other options:
+
+| Command | What it does |
+| --- | --- |
+| `.\run.ps1 -Local` | Dev server on your machine instead (needs uv), database in Docker |
+| `.\run.ps1 -Prod` | The published production image, as anyone would run it (`-Build` builds it from this folder) |
+| `.\run.ps1 -Admin` | Create an admin login for `/site-admin/` |
+| `.\run.ps1 -Sql` | Open a SQL prompt on the database |
+| `.\run.ps1 -Pgadmin` | Just the database and pgAdmin |
+| `.\run.ps1 -Stop` | Stop everything; the data is kept |
+
+If Windows blocks the script, run it with `powershell -ExecutionPolicy Bypass -File .\run.ps1`.
+
 ## Running it with Docker
 
 The app is published as a Docker image, `ghcr.io/say3dd/streetfix-solo`, with every dependency inside. It needs a PostgreSQL database, and `compose.yaml` runs the two together:
