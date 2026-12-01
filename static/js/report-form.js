@@ -11,7 +11,7 @@
 
   const centre = [parseFloat(mapEl.dataset.lat), parseFloat(mapEl.dataset.lng)];
   const map = L.map(mapEl).setView(centre, 14);
-  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
     maxZoom: 19,
     attribution: "&copy; OpenStreetMap contributors",
   }).addTo(map);

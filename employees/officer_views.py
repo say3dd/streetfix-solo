@@ -95,7 +95,7 @@ def _map_points(jobs: list[Job]) -> dict[str, Any]:
     lat, lng = geo.depot()
     return {
         "depot": {"lat": lat, "lng": lng, "name": settings.FIELD_DEPOT["name"]},
-        "tiles": "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+        "tiles": "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
         "stops": [
             {
                 "lat": float(job.latitude),
