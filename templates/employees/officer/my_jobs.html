@@ -106,7 +106,7 @@
   {% endif %}
   <form class="sign-out" action="{% url 'logout' %}" method="post">
     {% csrf_token %}
-    <input name="next" type="hidden" value="{% url 'user_reports:new' %}">
+    <input name="next" type="hidden" value="{% url 'user_reports:home' %}">
     <button class="btn-secondary" type="submit">
       <svg aria-hidden="true" viewBox="0 0 24 24">
         <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />

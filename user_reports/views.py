@@ -12,6 +12,7 @@ from django.utils.decorators import method_decorator
 from django.views import View
 from global_login_required import login_not_required
 
+from employees.organisation_models import IssueType
 from employees.photo_storage import store_photo
 
 from .forms import UserReportForm
@@ -21,8 +22,27 @@ LAST_REFERENCE_KEY = "last_user_report"
 
 
 @method_decorator(login_not_required, name="dispatch")
+class HomeView(View):
+    """The public landing page: what the site is for and where to start."""
+
+    def get(self, request: HttpRequest) -> HttpResponse:
+        """Show the landing page with the kinds of problem people can report."""
+        return render(
+            request, "user_reports/home.html", {"issue_types": reportable_types()}
+        )
+
+
+def reportable_types() -> list[IssueType]:
+    """Return one issue type per name, so departments sharing a name show once."""
+    seen: dict[str, IssueType] = {}
+    for issue_type in IssueType.objects.order_by("name", "pk"):
+        seen.setdefault(issue_type.name, issue_type)
+    return list(seen.values())
+
+
+@method_decorator(login_not_required, name="dispatch")
 class NewUserReportView(View):
-    """The report form, which is the public home page."""
+    """The report form."""
 
     template_name = "user_reports/new.html"
 
@@ -35,8 +55,10 @@ class NewUserReportView(View):
         return render(request, self.template_name, context)
 
     def get(self, request: HttpRequest) -> HttpResponse:
-        """Show an empty form."""
-        return self.page(request, UserReportForm())
+        """Show an empty form, with the problem type chosen if the link gave one."""
+        chosen = request.GET.get("type", "")
+        initial = {"issue_type": int(chosen)} if chosen.isdigit() else {}
+        return self.page(request, UserReportForm(initial=initial))
 
     def post(self, request: HttpRequest) -> HttpResponse:
         """Save the report and its photos, then show the reference."""

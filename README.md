@@ -8,9 +8,10 @@ This repository is my solo rebuild. It starts with the workforce side, the part 
 
 The language used throughout the code: a resident sends a **user report**, the council works on a **job**, and an officer records each site **visit**.
 
-**Public report form** (`/`, the `user_reports` app)
+**Public pages** (the `user_reports` app)
 
-- Residents choose the problem type, describe it, drop a pin on the map (or use their device location), add up to 3 photos and optionally leave contact details.
+- A landing page at `/` that says what the site is for, lists the kinds of problem people can report, points emergencies to 999, and leads to the form.
+- The report form at `/report/new/`. Residents choose the problem type, describe it, drop a pin on the map (or use their device location), add up to 3 photos and optionally leave contact details.
 - Each report gets a readable reference such as `SF-7K2Q9M`, shown on the confirmation page.
 - Reports are saved as `UserReport` and `UserReportPhoto`. Turning a report into a job (triage) isn't built yet, so new reports wait with no job. Staff can read them in the admin.
 

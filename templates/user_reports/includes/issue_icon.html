@@ -1,0 +1,32 @@
+{# An outline icon for an issue type, chosen by its code. Expects `code`. #}
+<svg
+  class="landing-type-icon"
+  aria-hidden="true"
+  fill="none"
+  focusable="false"
+  stroke="currentColor"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+  stroke-width="1.7"
+  viewBox="0 0 24 24"
+>
+  {% if code == "POTHOLE" %}
+    <path d="M2 18h20M2 7h20" />
+    <path d="M7 12.5c0-1.4 2.2-2.5 5-2.5s5 1.1 5 2.5-2.2 2.5-5 2.5-5-1.1-5-2.5z" />
+  {% elif code == "STREETLIGHT" %}
+    <path d="M9 21h6M12 21V8a4 4 0 0 1 4-4h1" />
+    <path d="M15 6h5l-1 2.5h-3z" />
+  {% elif code == "FLY_TIPPING" %}
+    <path d="M4 7h16M10 11v6M14 11v6" />
+    <path d="M6 7l1 13h10l1-13M9 7V4h6v3" />
+  {% elif code == "BLOCKED_DRAIN" %}
+    <rect height="14" rx="2" width="16" x="4" y="5" />
+    <path d="M8 5v14M12 5v14M16 5v14" />
+  {% elif code == "DAMAGED_SIGN" %}
+    <path d="M12 3 2.5 19.5h19z" />
+    <path d="M12 10v4.5M12 17v.1" />
+  {% else %}
+    <path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z" />
+    <circle cx="12" cy="9.5" r="2.5" />
+  {% endif %}
+</svg>
