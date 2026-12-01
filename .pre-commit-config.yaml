@@ -1,20 +1,37 @@
 repos:
-  # Prevent direct commits to main
+  # Prevent direct commits to main: work on a branch and open a pull request
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v5.0.0
     hooks:
       - id: no-commit-to-branch
         args: [--branch, main]
-  # Format & lint with Ruff
-  - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.16.4
+  # Run ruff, mypy and djLint through uv, so the hooks use the same versions
+  # as uv.lock and the commands in the README
+  - repo: local
     hooks:
       - id: ruff-check
-        args: [--fix]
+        name: ruff check
+        entry: uv run ruff check --fix --force-exclude
+        language: system
+        types: [python]
       - id: ruff-format
-  # Format & lint templates with djLint
-  - repo: https://github.com/djlint/djLint
-    rev: v1.46.1
-    hooks:
-      - id: djlint-django
-      - id: djlint-reformat-django
+        name: ruff format
+        entry: uv run ruff format --force-exclude
+        language: system
+        types: [python]
+      - id: mypy
+        name: mypy
+        entry: uv run mypy .
+        language: system
+        types: [python]
+        pass_filenames: false
+      - id: djlint-reformat
+        name: djlint reformat
+        entry: uv run djlint --reformat
+        language: system
+        files: ^templates/.*\.html$
+      - id: djlint-lint
+        name: djlint lint
+        entry: uv run djlint --lint
+        language: system
+        files: ^templates/.*\.html$
