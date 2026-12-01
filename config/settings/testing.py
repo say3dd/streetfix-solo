@@ -10,12 +10,8 @@ DEBUG = False
 SECURE_SSL_REDIRECT = False
 WHITENOISE_MANIFEST_STRICT = False
 
-DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.sqlite3",
-        "NAME": BASE_DIR / "db.sqlite3",  # type: ignore[typeddict-item]
-    }
-}
+# Tests run on the same PostgreSQL server as development (DATABASE_URL).
+# pytest-django creates and drops a separate test_ database there.
 
 PASSWORD_HASHERS = [
     "django.contrib.auth.hashers.MD5PasswordHasher",

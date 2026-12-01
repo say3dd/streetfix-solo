@@ -29,9 +29,10 @@ This repository is my solo rebuild. It starts with the workforce side, the part 
 
 ## Running it
 
-You need Python 3.14 and [uv](https://docs.astral.sh/uv/).
+You need Python 3.14, [uv](https://docs.astral.sh/uv/) and Docker. The database is PostgreSQL 18, run from the `db` service in `compose.yaml`. Development and tests both use it, and the tests run in their own `test_streetfix` database.
 
 ```powershell
+docker compose up -d --wait
 uv sync
 Copy-Item .env.example .env   # then set DJANGO_SECRET_KEY
 uv run python manage.py migrate
@@ -54,7 +55,7 @@ uv run djlint templates --lint
 uv run djlint templates --check
 ```
 
-Settings are split into `base`, `development`, `testing` and `production` under `config/settings/`. Tests use the testing settings, which turn off address lookups, photo uploads and the AI check.
+Settings are split into `base`, `development`, `testing` and `production` under `config/settings/`. Tests use the testing settings, which turn off address lookups, photo uploads and the AI check. Postgres must be running (`docker compose up -d`) before you run them. To start with a fresh database, run `docker compose down -v`.
 
 ## Still to rebuild
 
