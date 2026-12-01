@@ -1,6 +1,8 @@
-# Local services.
-#   Development and tests:  docker compose up -d --wait        (database only)
-#   Whole app in Docker:    docker compose --profile app up -d --wait
+# Local services. `run.ps1` wraps these; the raw commands are:
+#   Database only (local dev, tests):   docker compose up -d --wait
+#   Dev server in Docker (live reload): docker compose --profile dev up -d --build --wait
+#   Published app image:                docker compose --profile app up -d --wait
+#   pgAdmin (database in the browser):   docker compose --profile tools up -d --wait pgadmin
 # Data lives in the `pgdata` and `media` volumes.
 services:
   db:
@@ -45,6 +47,52 @@ services:
       - media:/app/media
     restart: unless-stopped
 
+  dev:
+    profiles: ["dev"]
+    # Django's development server, reloading when you save a file.
+    build:
+      context: .
+      target: dev
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+    environment:
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?Set DJANGO_SECRET_KEY in .env or the shell}
+      DATABASE_URL: postgres://${POSTGRES_USER:-streetfix}:${POSTGRES_PASSWORD:-streetfix}@db:5432/${POSTGRES_DB:-streetfix}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      CLOUDINARY_URL: ${CLOUDINARY_URL:-}
+    volumes:
+      - .:/app
+
+  pgadmin:
+    profiles: ["tools"]
+    # Browse the database at http://localhost:5050. Local use only: it runs
+    # without a login and connects to the `db` service automatically.
+    image: dpage/pgadmin4:9
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "${PGADMIN_PORT:-5050}:80"
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@example.com
+      PGADMIN_DEFAULT_PASSWORD: local-only
+      PGADMIN_CONFIG_SERVER_MODE: "False"
+      PGADMIN_CONFIG_MASTER_PASSWORD_REQUIRED: "False"
+      PGADMIN_SERVER_JSON_FILE: /pgadmin-config/servers.json
+    # libpq ignores a password file that others can read, so copy it in
+    # with owner-only permissions before pgAdmin starts.
+    entrypoint:
+      - sh
+      - -c
+      - cp /pgadmin-config/pgpass /var/lib/pgadmin/pgpass && chmod 600 /var/lib/pgadmin/pgpass && exec /entrypoint.sh
+    volumes:
+      - ./docker/pgadmin:/pgadmin-config:ro
+      - pgadmin:/var/lib/pgadmin
+
 volumes:
   pgdata:
   media:
+  pgadmin:
