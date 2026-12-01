@@ -1,0 +1,64 @@
+# Operating System Files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+Desktop.ini
+
+# IDEs and Editors
+.idea/
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+
+# Docker & Logs
+*.log
+logs/
+
+# Temporary & Cache
+.cache/
+.tmp/
+tmp/
+
+# Secrets
+.env
+.env.*
+!.env.example
+.vercel
+
+# Local files
+venv/
+.venv/
+
+# Python-generated files
+__pycache__/
+*.py[cod]
+*$py.class
+build/
+dist/
+wheels/
+*.egg-info/
+
+# Pytest & Coverage
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+
+# Django
+db.sqlite3
+db.sqlite3-journal
+media/
+staticfiles/
+
+# Development tooling caches
+.ruff_cache/
+.django-stub-gen/
+.mypy_cache/
+.pre-commit-cache/

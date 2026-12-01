@@ -1,0 +1,122 @@
+[project]
+name = "streetfix-solo"
+version = "0.1.0"
+description = "Council street-repair workforce app: dispatch, field visits and review."
+readme = "README.md"
+requires-python = ">=3.14.0, <3.15"
+dependencies = [
+    "anthropic>=2.13.0",
+    "cloudinary>=1.47.0",
+    "dj-database-url~=3.1",
+    "django~=6.1",
+    "django-allauth~=65.19",
+    "django-glrm~=1.1",
+    "gunicorn~=26.2",
+    "psycopg[binary,pool]~=3.3",
+    "whitenoise[brotli]~=6.12",
+]
+
+[dependency-groups]
+dev = [
+    "django-stubs[compatible-mypy]>=6.1.1",
+    "djlint>=1.46.4",
+    "pre-commit>=4.6.2",
+    "pytest>=9.1.1",
+    "pytest-cov>=7.1.0",
+    "pytest-django>=4.14.0",
+    "python-dotenv>=1.2.4",
+    "ruff>=0.16.10",
+]
+
+# Ruff for linting & formatting
+[tool.ruff]
+exclude = ["*/migrations/", "*/__init__.py", "manage.py"]
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "B", "UP", "S", "DJ", "N", "D"]
+ignore = [
+    "D203",
+    "D213",
+] # Prefer D211 and D212 to align with Google docstring conventions
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.extend-per-file-ignores]
+"**/tests/**/*.py" = ["S101"] # Allow use of assert for tests
+"**/tests/conftest.py" = [
+    "S106",
+] # Allow test fixture for user model to contain hardcoded password
+"**/**/models.py" = ["D106"] # Allow model Meta classes to not have docstring
+"**/**/forms.py" = ["D106"] # Allow form Meta classes to not have docstring
+"**/apps.py" = ["D101"] # Allow AppConfig classes to not have docstring
+"config/settings/*.py" = [
+    "F403",
+    "F405",
+] # Allow wildcard imports in settings modules
+
+
+[tool.ruff.format]
+
+# mypy with django-stubs plugin for static type checking
+[tool.mypy]
+plugins = ["mypy_django_plugin.main"]
+strict = true
+ignore_missing_imports = true
+exclude = ["manage.py", "/migrations/"]
+
+[[tool.mypy.overrides]]
+module = "allauth.*"
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = "allauth.account.*"
+ignore_missing_imports = true
+
+[tool.django-stubs]
+django_settings_module = "config.settings.development"
+
+# djLint for template linting & formatting
+[tool.djlint]
+# Docs unclear in some cases re defaults; config included for all desired rules
+allow_empty_input = true
+profile = "django"
+files = ["templates/*"]
+custom_blocks = "body,content,title,extra_head,extra_body"
+name_endblocks = true
+preserve_blank_lines = true
+blank_line_after_tag = "load,extends,include"
+close_void_tags = false
+single_attribute_per_line = true
+sort_attributes = true
+format_attribute_template_tags = true
+no_entity_formatting = true
+ignore_case = false
+
+# Pytest & pytest-cov for testing & coverage reporting
+[tool.pytest]
+DJANGO_SETTINGS_MODULE = "config.settings.testing"
+testpaths = ["tests/"]
+addopts = ["--reuse-db"]
+# Tests serve static files from source, so there is no collected folder.
+filterwarnings = ["ignore:No directory at:UserWarning"]
+
+[tool.coverage.run]
+# Restrict measurement exclusively to these directories
+source = ["config", "employees", "intake"]
+
+# Patterns to exclude from coverage measurement
+omit = [
+    "manage.py",
+    "*/manage.py",
+    "tests/*",
+    "*/tests/*",
+    "*/migrations/*",
+    "config/asgi.py",
+    "config/wsgi.py",
+    "*/__init__.py",
+    "config/settings/production.py",
+]
+
+[tool.coverage.report]
+show_missing = true

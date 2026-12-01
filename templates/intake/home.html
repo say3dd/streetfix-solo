@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+
+{% block content %}
+  <div class="uk-flex uk-flex-center">
+    <div
+      class="uk-card uk-card-default uk-card-body uk-width-1-2@m uk-text-center"
+    >
+      <h1 class="uk-h2">{{ site_name }}</h1>
+      <p>Public problem reporting is coming soon.</p>
+      <a class="uk-button uk-button-primary" href="{% url 'account_login' %}">Staff sign in</a>
+    </div>
+  </div>
+{% endblock content %}

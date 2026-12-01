@@ -1,0 +1,68 @@
+# StreetFix (solo rebuild)
+
+StreetFix is a street-repair app for a council. Residents report problems such as potholes, broken street lights and fly-tipping. Staff triage the reports, send officers out and check the work before a job is closed.
+
+This repository is my solo rebuild. It starts with the workforce side, the part I wrote in the original group project, and will grow to cover the whole app.
+
+## What's here
+
+**Manager pages** (`/employees/`)
+
+- Operations overview: today's job flow by stage, jobs that need attention, and what each officer is working on.
+- Dispatch: give a job one case officer plus any number of support workers, take people off a job, and see the assignment history.
+- Review: read the officer's visit report, then approve and close the job or send it back with a note.
+
+**Officer phone app** (`/employees/my-jobs/`)
+
+- My jobs in route order from the depot, with travel and finish-time estimates, plus a map view.
+- Arriving on site, a before photo (or a reason there isn't one), the completion report and a case-note summary before submitting.
+- An AI before/after photo check that uses the Anthropic SDK (`claude-opus-5-5`). It only runs when `ANTHROPIC_API_KEY` is set.
+
+**Stand-ins for parts not rebuilt yet.** Each is kept as small as possible:
+
+| Stand-in | Why it exists |
+| --- | --- |
+| `intake.ReportSubmission` (work item, description, time) | Officers see the resident's original description on each job. |
+| `intake:form_intake` placeholder home page | The site's "home" link (logo, sign-out, error pages). |
+| `config.context_processors.site_branding` | Page titles and the sidebar show `SITE_NAME`. The theme comes from `static/css/theme.css`. |
+| Staff sign-in with django-allauth (email login, no sign-up) and django-glrm | Every page except sign-in and the home page needs a login. |
+
+## Running it
+
+You need Python 3.14 and [uv](https://docs.astral.sh/uv/).
+
+```powershell
+uv sync
+Copy-Item .env.example .env   # then set DJANGO_SECRET_KEY
+uv run python manage.py migrate
+uv run python manage.py seed_demo
+uv run python manage.py runserver
+```
+
+`seed_demo` creates a manager (`maya`), two officers (`priya` and `tom`) and six jobs at different stages, from not yet triaged to awaiting approval. Sign in at `/auth/login/` with `<name>@streetfix.test` and the demo password in `employees/management/commands/seed_demo.py`. Every run also marks all accounts' email addresses as verified, so run it again after creating users by hand.
+
+Optional settings: `ANTHROPIC_API_KEY` turns on the photo check, and `CLOUDINARY_URL` stores site photos on Cloudinary instead of in `media/`.
+
+## Checks
+
+```powershell
+uv run pytest
+uv run ruff check .
+uv run ruff format --check .
+uv run mypy .
+uv run djlint templates --lint
+uv run djlint templates --check
+```
+
+Settings are split into `base`, `development`, `testing` and `production` under `config/settings/`. Tests use the testing settings, which turn off address lookups, photo uploads and the AI check.
+
+## Still to rebuild
+
+1. **Intake.** Residents report a problem with a location and photos, and can check its progress later.
+2. **Triage.** Staff set issue type, priority and urgency, merge duplicates and pass jobs to dispatch.
+3. **Analytics.** Trends in volumes, response times and outcomes.
+4. **Deployment.** Docker, Terraform, GitHub Actions and monitoring.
+
+## Licence and origin
+
+The workforce code began in the StreetFix group project ([molly-thompson/streetfix](https://github.com/molly-thompson/streetfix)), which is MIT licensed. That copyright notice is kept in [LICENSE](LICENSE). The intake, triage and analytics parts here will be new code, not copies of the group project's versions.
