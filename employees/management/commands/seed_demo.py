@@ -11,6 +11,7 @@ from typing import Any
 from allauth.account.models import EmailAddress
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
+from django.core.management import call_command
 from django.core.management.base import BaseCommand, CommandError, CommandParser
 from django.db import transaction
 
@@ -28,7 +29,7 @@ from user_reports.models import UserReport
 
 User = get_user_model()
 
-DEMO_PASSWORD = "streetfix-demo"  # noqa: S105 - local demo accounts only
+DEMO_PASSWORD = "testing"  # noqa: S105 - local demo accounts only
 EMAIL_DOMAIN = "streetfix.test"
 
 ISSUE_TYPES = (
@@ -38,6 +39,38 @@ ISSUE_TYPES = (
     ("BLOCKED_DRAIN", "Blocked drain"),
     ("DAMAGED_SIGN", "Damaged sign"),
 )
+
+# Automatic triage rules for each type: starting priority, urgency, keywords.
+TRIAGE_RULES = {
+    "POTHOLE": ("NORMAL", "SOON", "pothole, crater, hole in the road"),
+    "STREETLIGHT": (
+        "NORMAL",
+        "SOON",
+        "street light, streetlight, lamp post, light out, flickering",
+    ),
+    "FLY_TIPPING": (
+        "NORMAL",
+        "ROUTINE",
+        "fly-tipping, fly tipping, dumped, mattress, rubbish, sofa, fridge",
+    ),
+    "BLOCKED_DRAIN": ("HIGH", "URGENT", "drain, gully, flooding, water pooling"),
+    "DAMAGED_SIGN": ("NORMAL", "SOON", "sign, signpost, road sign"),
+}
+
+
+def apply_triage_rules() -> int:
+    """Give the demo issue types their triage rules, where none are set yet."""
+    count = 0
+    for issue_type in IssueType.objects.filter(code__in=TRIAGE_RULES, keywords=""):
+        priority, urgency, keywords = TRIAGE_RULES[issue_type.code]
+        issue_type.default_priority = Priority.objects.get(code=priority)
+        issue_type.default_urgency = Urgency.objects.get(code=urgency)
+        issue_type.keywords = keywords
+        issue_type.save(
+            update_fields=("default_priority", "default_urgency", "keywords")
+        )
+        count += 1
+    return count
 
 
 def verify_all_emails() -> int:
@@ -76,6 +109,8 @@ class Command(BaseCommand):
             self.stdout.write("Employees already exist, so no demo data was added.")
         else:
             self._seed(options["password"])
+        apply_triage_rules()
+        call_command("triage_pending", stdout=self.stdout)
         verified = verify_all_emails()
         self.stdout.write(self.style.SUCCESS(f"Verified {verified} email addresses."))
 
@@ -117,6 +152,9 @@ class Command(BaseCommand):
                 description=description,
                 latitude=item.latitude,
                 longitude=item.longitude,
+                triage=UserReport.Triage.NEW_JOB,
+                classified_by=UserReport.Classifier.STAFF,
+                triaged_at=item.created_at,
             )
             if triage:
                 item.transition_to(
@@ -195,7 +233,10 @@ class Command(BaseCommand):
         report.save()
         field_work.submit_report(report, tom)
 
-        # New reports from residents that nobody has turned into jobs yet.
+        # New reports from residents, triaged automatically after seeding
+        # (``triage_pending``): the sofa starts a new job, the street light
+        # joins the street light job 25 m away, and the leak has no clear
+        # type, so it waits in a manager's "Needs a look" list.
         UserReport.objects.create(
             issue_type=issue_types["FLY_TIPPING"],
             description="Sofa and broken fridge left on the corner by the park gate.",
@@ -209,15 +250,22 @@ class Command(BaseCommand):
         UserReport.objects.create(
             issue_type=issue_types["STREETLIGHT"],
             description="Street light out completely, the whole stretch is dark.",
-            latitude=Decimal("52.4842"),
-            longitude=Decimal("-1.9048"),
+            latitude=Decimal("52.4838"),
+            longitude=Decimal("-1.8934"),
             location_source=UserReport.LocationSource.GPS,
+        )
+        UserReport.objects.create(
+            issue_type=None,
+            description="Something is leaking all over the pavement by the bus "
+            "shelter and it smells bad.",
+            latitude=Decimal("52.4771"),
+            longitude=Decimal("-1.9002"),
         )
 
         self.stdout.write(
             self.style.SUCCESS(
                 "Created a manager (maya), two officers (priya, tom), 6 jobs "
-                "and 8 user reports. "
+                "and 9 user reports. "
                 f"Sign in with <name>@{EMAIL_DOMAIN}."
             )
         )

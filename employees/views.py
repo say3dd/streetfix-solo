@@ -17,6 +17,8 @@ from django.urls import reverse
 from django.views import View
 from django.views.generic import TemplateView
 
+from user_reports.triage import needs_review
+
 from . import approval, geo
 from .dispatch import NOT_YET_TRIAGED, assign_work, dispatchable_work, remove_from_work
 from .forms import AssignWorkForm, RemoveFromWorkForm
@@ -91,6 +93,7 @@ class ManagerMixin(PermissionRequiredMixin):
         return {
             "active": active,
             "needs_case_officer": needs_case_officer_count(self.manager().department),
+            "needs_review": needs_review(self.manager().department).count(),
         }
 
 

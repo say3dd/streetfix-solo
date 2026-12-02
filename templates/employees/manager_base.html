@@ -46,6 +46,18 @@
               <span class="lbl">Dispatch</span>
               {% if needs_case_officer %}<span class="count">{{ needs_case_officer }}</span>{% endif %}
             </a>
+            <a
+              class="{% if active == 'triage' %}on{% endif %}"
+              href="{% url 'employees:triage' %}"
+            >
+              <svg viewBox="0 0 24 24">
+                <circle cx="11" cy="11" r="6.5" />
+                <path d="m16 16 4.5 4.5" />
+                <path d="M11 8.5v3M11 14h.01" />
+              </svg>
+              <span class="lbl">Needs a look</span>
+              {% if needs_review %}<span class="count">{{ needs_review }}</span>{% endif %}
+            </a>
           </nav>
           <div class="side-foot">
             <details class="menu up">

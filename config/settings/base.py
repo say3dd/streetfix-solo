@@ -111,6 +111,27 @@ PHOTOS_ON_CLOUDINARY = bool(os.environ.get("CLOUDINARY_URL"))
 PHOTO_CHECK = bool(os.environ.get("ANTHROPIC_API_KEY"))
 
 
+# Automatic triage
+# Check the problem type residents pick with an AI model. TRIAGE_AI is
+# "ollama" for a local model, "api" for a hosted one with an OpenAI-style
+# chat endpoint (e.g. Google Gemini), or empty for off. Keyword rules are used
+# when it is off or the model can't be reached.
+TRIAGE_AI = os.environ.get("TRIAGE_AI", "").strip().lower()
+TRIAGE_TIMEOUT = float(os.environ.get("TRIAGE_TIMEOUT", "60"))
+OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://localhost:11434").rstrip("/")
+OLLAMA_MODEL = os.environ.get("OLLAMA_MODEL", "gemma3:4b")
+TRIAGE_API_URL = (
+    os.environ.get("TRIAGE_API_URL")
+    or "https://generativelanguage.googleapis.com/v1beta/openai"
+).rstrip("/")
+TRIAGE_API_KEY = os.environ.get("TRIAGE_API_KEY", "")
+TRIAGE_API_MODEL = os.environ.get("TRIAGE_API_MODEL") or "gemini-3.5-flash-lite"
+# A report joins an open job of the same type within this many metres.
+DUPLICATE_RADIUS_METRES = 50
+# A job's priority goes up one level when this many reports are on it.
+PRIORITY_BUMP_REPORTS = 3
+
+
 # Password validation
 # https://docs.djangoproject.com/en/6.1/ref/settings/#auth-password-validators
 

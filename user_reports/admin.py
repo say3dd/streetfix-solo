@@ -31,8 +31,8 @@ class UserReportPhotoInline(admin.TabularInline):  # type: ignore[type-arg]
 class UserReportAdmin(admin.ModelAdmin):  # type: ignore[type-arg]
     """List and read residents' reports."""
 
-    list_display = ("reference", "issue_type", "created_at", "channel", "job")
-    list_filter = ("issue_type", "channel", "wants_updates")
+    list_display = ("reference", "issue_type", "triage", "created_at", "job")
+    list_filter = ("triage", "classified_by", "issue_type", "channel")
     search_fields = ("reference", "description", "location_text", "email")
     readonly_fields = (
         "reference",
@@ -48,6 +48,14 @@ class UserReportAdmin(admin.ModelAdmin):  # type: ignore[type-arg]
         "phone",
         "wants_updates",
         "created_at",
+        "triage",
+        "triaged_at",
+        "classified_by",
+        "suggested_issue_type",
+        "classification_confident",
+        "classification_reason",
+        "reviewed_by",
+        "rejection_reason",
     )
     raw_id_fields = ("job",)
     inlines = (UserReportPhotoInline,)

@@ -23,8 +23,25 @@ def test_seed_creates_staff_and_jobs_with_verified_emails() -> None:
     assert my_work(Employee.objects.get(user__username="priya")).count() == 2
     assert Job.objects.filter(status__code="RESOLVED").count() == 1
     assert EmailAddress.objects.filter(verified=True).count() == 3
-    assert UserReport.objects.count() == 8
-    assert UserReport.objects.filter(job__isnull=True).count() == 2
+    assert UserReport.objects.count() == 9
+
+
+@pytest.mark.django_db
+def test_seed_triages_the_new_reports() -> None:
+    """New reports start a job, join a nearby one, or wait for a manager."""
+    call_command("seed_demo", verbosity=0)
+
+    triage = UserReport.Triage
+    assert not UserReport.objects.filter(triage=triage.PENDING).exists()
+    sofa = UserReport.objects.get(description__startswith="Sofa")
+    assert sofa.triage == triage.NEW_JOB
+    light = UserReport.objects.get(description__startswith="Street light out")
+    assert light.triage == triage.ADDED_TO_JOB
+    assert light.job is not None
+    assert light.job.user_reports.count() == 2
+    leak = UserReport.objects.get(description__startswith="Something is leaking")
+    assert leak.triage == triage.NEEDS_REVIEW
+    assert leak.job is None
 
 
 @pytest.mark.django_db
@@ -35,5 +52,5 @@ def test_seeding_twice_adds_nothing_but_still_verifies_emails() -> None:
 
     call_command("seed_demo", verbosity=0)
 
-    assert Job.objects.count() == 6
+    assert Job.objects.count() == 7
     assert EmailAddress.objects.get(email="admin@streetfix.test").verified

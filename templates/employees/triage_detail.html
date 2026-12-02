@@ -1,0 +1,110 @@
+{# djlint:off H021 #}
+{% extends "employees/manager_base.html" %}
+
+{% block title %}{{ report.reference }}{% endblock %}
+
+{% block heading %}
+  <div class="small muted" style="margin-bottom:6px">
+    <a href="{% url 'employees:triage' %}">Needs a look</a> / {{ report.reference }}
+  </div>
+  <h1>{{ report.reference }}</h1>
+  <p class="sub">Sent {{ report.created_at|timesince }} ago.</p>
+{% endblock heading %}
+
+{% block manager_content %}
+  <section class="card">
+    <div class="card-h">
+      <h2 class="grow">The report</h2>
+    </div>
+    <div class="card-b">
+      <p>{{ report.description|linebreaksbr }}</p>
+      <dl class="kv">
+        <dt>Resident said</dt>
+        <dd>
+          {{ report.issue_type|default:"Not sure" }}
+        </dd>
+        <dt>{{ report.get_classified_by_display }} said</dt>
+        <dd>
+          {{ report.suggested_issue_type|default:"None of our problem types" }}
+          {% if report.suggested_issue_type %}
+            ({% if report.classification_confident %}sure{% else %}unsure{% endif %})
+          {% endif %}
+          {% if report.classification_reason %}
+            <br>
+            <span class="muted">{{ report.classification_reason }}</span>
+          {% endif %}
+        </dd>
+        <dt>Where</dt>
+        <dd>
+          {% if report.location_text %}{{ report.location_text }} ·{% endif %}
+          <a
+            href="https://www.openstreetmap.org/?mlat={{ report.latitude }}&amp;mlon={{ report.longitude }}#map=18/{{ report.latitude }}/{{ report.longitude }}"
+            rel="noopener"
+            target="_blank"
+          >{{ report.latitude }}, {{ report.longitude }}</a>
+        </dd>
+      </dl>
+      {% if report.photos.all %}
+        <div class="row">
+          {% for photo in report.photos.all %}
+            <a href="{{ photo.image_url }}" rel="noopener" target="_blank">
+              <img
+                alt="Photo {{ forloop.counter }} from the resident"
+                src="{{ photo.image_url }}"
+                style="max-height:160px;
+                       border-radius:8px"
+              >
+            </a>
+          {% endfor %}
+        </div>
+      {% endif %}
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-h">
+      <h2 class="grow">Send it to a job</h2>
+    </div>
+    <div class="card-b">
+      <form method="post">
+        {% csrf_token %}
+        <div class="field">
+          <label for="{{ type_form.issue_type.id_for_label }}">{{ type_form.issue_type.label }}</label>
+          <select
+            id="{{ type_form.issue_type.id_for_label }}"
+            name="{{ type_form.issue_type.html_name }}"
+          >
+            {% for value, label in type_form.issue_type.field.choices %}
+              <option
+                value="{{ value }}"
+                {% if type_form.issue_type.value|stringformat:"s" == value|stringformat:"s" %}selected{% endif %}
+              >{{ label }}</option>
+            {% endfor %}
+          </select>
+          {% for error in type_form.issue_type.errors %}<span class="help lvl-emergency">{{ error }}</span>{% endfor %}
+          <span class="help">It joins an open job of this type nearby, or starts a new one ready for dispatch.</span>
+        </div>
+        <button class="btn sm primary" name="set_type" type="submit">Send to a job</button>
+      </form>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-h">
+      <h2 class="grow">Or reject it</h2>
+    </div>
+    <div class="card-b">
+      <form class="form-row" method="post">
+        {% csrf_token %}
+        <select
+          aria-label="{{ reject_form.reason.label }}"
+          name="{{ reject_form.reason.html_name }}"
+        >
+          {% for value, label in reject_form.reason.field.choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+        </select>
+        <button class="btn sm" name="reject" type="submit">Reject</button>
+      </form>
+      {% for error in reject_form.reason.errors %}<span class="help lvl-emergency">{{ error }}</span>{% endfor %}
+    </div>
+  </section>
+{% endblock manager_content %}

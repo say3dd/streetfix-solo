@@ -21,6 +21,7 @@ PASSWORD_HASHERS = [
 REVERSE_GEOCODING = False
 PHOTOS_ON_CLOUDINARY = False
 PHOTO_CHECK = False
+TRIAGE_AI = ""
 
 # Serve static files straight from the source folders, so tests don't need
 # collectstatic to have been run first.

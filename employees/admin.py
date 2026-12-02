@@ -37,7 +37,14 @@ class DepartmentAdmin(admin.ModelAdmin):
 class IssueTypeAdmin(admin.ModelAdmin):
     """Admin configuration for department issue types."""
 
-    list_display = ("name", "code", "department")
+    list_display = (
+        "name",
+        "code",
+        "department",
+        "default_priority",
+        "default_urgency",
+        "keywords",
+    )
     list_filter = ("department",)
     search_fields = ("name", "code", "department__name")
 

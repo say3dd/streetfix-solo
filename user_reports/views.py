@@ -4,6 +4,7 @@ from typing import Any
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
+from django.core.files.uploadedfile import UploadedFile
 from django.db import transaction
 from django.http import HttpRequest, HttpResponse, HttpResponseRedirect
 from django.shortcuts import redirect, render
@@ -17,6 +18,7 @@ from employees.photo_storage import store_photo
 
 from .forms import UserReportForm
 from .models import UserReport, UserReportPhoto
+from .triage import triage_report
 
 LAST_REFERENCE_KEY = "last_user_report"
 
@@ -65,13 +67,23 @@ class NewUserReportView(View):
         form = UserReportForm(request.POST, request.FILES)
         if not form.is_valid():
             return self.page(request, form)
+        photos = [read_upload(image) for image in form.cleaned_data["photos"]]
         try:
             report = save_report(form)
         except ValidationError as error:
             form.add_error("photos", error)
             return self.page(request, form)
+        # After saving, so a slow or missing AI model never loses a report.
+        triage_report(report, photos)
         request.session[LAST_REFERENCE_KEY] = report.reference
         return redirect("user_reports:thanks")
+
+
+def read_upload(image: UploadedFile[Any]) -> bytes:
+    """Return an upload's bytes and rewind it for storage."""
+    data: bytes = bytes(image.read())
+    image.seek(0)
+    return data
 
 
 @transaction.atomic

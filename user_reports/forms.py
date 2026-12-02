@@ -49,8 +49,10 @@ class UserReportForm(forms.ModelForm):  # type: ignore[type-arg]
 
     issue_type = forms.ModelChoiceField(
         queryset=IssueType.objects.order_by("name"),
-        empty_label="Choose a problem type",
+        required=False,
+        empty_label="Not sure",
         label="What's the problem?",
+        help_text="Not sure? Leave it, and we'll work it out from your description.",
     )
     photos = MultiplePhotoField(label="Photos (optional)")
 
