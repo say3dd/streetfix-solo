@@ -116,7 +116,7 @@ def test_minimal_report_is_saved_and_shows_its_reference(
     response = client.post(reverse("user_reports:new"), valid_data, follow=True)
 
     report = UserReport.objects.get()
-    assert report.job is None
+    assert report.job is not None
     assert report.channel == UserReport.Channel.FORM
     assert report.description == valid_data["description"]
     assert response.redirect_chain[-1][0] == reverse("user_reports:thanks")
@@ -166,13 +166,12 @@ def test_files_that_are_not_images_are_refused(
     [
         ("latitude", "Put a pin on the map where the problem is."),
         ("description", "This field is required."),
-        ("issue_type", "This field is required."),
     ],
 )
 def test_what_and_where_are_required(
     client: Client, valid_data: dict[str, Any], field: str, message: str
 ) -> None:
-    """A report needs a type, a description and a pin."""
+    """A report needs a description and a pin."""
     del valid_data[field]
 
     response = client.post(reverse("user_reports:new"), valid_data)

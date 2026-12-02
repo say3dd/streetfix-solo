@@ -26,6 +26,29 @@ class IssueType(models.Model):
     )
     name = models.CharField(max_length=150)
     code = models.CharField(max_length=40)
+    # Automatic triage: what a new job of this type starts with, and words
+    # that point to this type when a resident isn't sure which to pick.
+    default_priority = models.ForeignKey(
+        "employees.Priority",
+        on_delete=models.PROTECT,
+        related_name="+",
+        null=True,
+        blank=True,
+        help_text="New jobs of this type start at this priority (Normal if empty).",
+    )
+    default_urgency = models.ForeignKey(
+        "employees.Urgency",
+        on_delete=models.PROTECT,
+        related_name="+",
+        null=True,
+        blank=True,
+        help_text="New jobs of this type start at this urgency (Routine if empty).",
+    )
+    keywords = models.CharField(
+        max_length=500,
+        blank=True,
+        help_text="Comma-separated words that suggest this type, e.g. pothole, crater.",
+    )
 
     class Meta:
         """Order issue types by department and name."""
@@ -41,6 +64,11 @@ class IssueType(models.Model):
     def __str__(self) -> str:
         """Return the issue type name."""
         return self.name
+
+    def keyword_list(self) -> list[str]:
+        """Return the keywords, lower-cased, without blanks."""
+        words = (word.strip().lower() for word in self.keywords.split(","))
+        return [word for word in words if word]
 
 
 class Employee(models.Model):

@@ -43,6 +43,12 @@ services:
       DJANGO_SEED_DEMO: ${DJANGO_SEED_DEMO:-false}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       CLOUDINARY_URL: ${CLOUDINARY_URL:-}
+      TRIAGE_AI: ${TRIAGE_AI:-}
+      OLLAMA_URL: http://ollama:11434
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-gemma3:4b}
+      TRIAGE_API_URL: ${TRIAGE_API_URL:-}
+      TRIAGE_API_KEY: ${TRIAGE_API_KEY:-}
+      TRIAGE_API_MODEL: ${TRIAGE_API_MODEL:-}
     volumes:
       - media:/app/media
     restart: unless-stopped
@@ -63,8 +69,25 @@ services:
       DATABASE_URL: postgres://${POSTGRES_USER:-streetfix}:${POSTGRES_PASSWORD:-streetfix}@db:5432/${POSTGRES_DB:-streetfix}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       CLOUDINARY_URL: ${CLOUDINARY_URL:-}
+      TRIAGE_AI: ${TRIAGE_AI:-}
+      OLLAMA_URL: http://ollama:11434
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-gemma3:4b}
+      TRIAGE_API_URL: ${TRIAGE_API_URL:-}
+      TRIAGE_API_KEY: ${TRIAGE_API_KEY:-}
+      TRIAGE_API_MODEL: ${TRIAGE_API_MODEL:-}
     volumes:
       - .:/app
+
+  ollama:
+    profiles: ["ai"]
+    # A local AI model for automatic triage (free, nothing leaves the machine).
+    # The model is downloaded once into the `ollama` volume: `run.ps1 -Ai`
+    # does it, or `docker compose exec ollama ollama pull gemma3:4b`.
+    image: ollama/ollama:latest
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama:/root/.ollama
 
   pgadmin:
     profiles: ["tools"]
@@ -96,3 +119,4 @@ volumes:
   pgdata:
   media:
   pgadmin:
+  ollama:

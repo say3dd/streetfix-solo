@@ -13,11 +13,24 @@ The language used throughout the code: a resident sends a **user report**, the c
 - A landing page at `/` that says what the site is for, lists the kinds of problem people can report, points emergencies to 999, and leads to the form.
 - The report form at `/report/new/`. Residents choose the problem type, describe it, drop a pin on the map (or use their device location), add up to 3 photos and optionally leave contact details.
 - Each report gets a readable reference such as `SF-7K2Q9M`, shown on the confirmation page.
-- Reports are saved as `UserReport` and `UserReportPhoto`. Turning a report into a job (triage) isn't built yet, so new reports wait with no job. Staff can read them in the admin.
+- Reports are saved as `UserReport` and `UserReportPhoto`, then triaged automatically (below).
+
+**Automatic triage** (`user_reports/triage.py`)
+
+Every report is triaged the moment it's sent, with nobody involved:
+
+1. **Check the problem type.** An AI model reads the description and photos and picks one of the council's problem types, or none, and says whether it's sure. It never sees the resident's name or contact details, and its answer is limited to the list of types. Residents can also pick "Not sure".
+2. **Settle the type.** If the check is sure, its type is used, which sends the report to that type's department. If it agrees with the resident, the resident's type is used. If it's unsure, the report goes to the manager's **Needs a look** list. With the AI off or unreachable, the resident's choice is kept, and "Not sure" reports are placed by keyword rules when exactly one type matches.
+3. **Find the job.** A report joins an open job of the same type within 50 m. Otherwise it starts a new job, already triaged and ready for dispatch, with the type's default priority and urgency. When a third resident reports the same job, its priority goes up one level.
+
+The model can be Google Gemini (free tier, nothing to install), another hosted model with an OpenAI-style API such as Hugging Face or Groq, or a local model run by [Ollama](https://ollama.com). To use Gemini, get a key at [Google AI Studio](https://aistudio.google.com/apikey) and add `TRIAGE_AI=api` and `TRIAGE_API_KEY=<your key>` to `.env`. On Gemini's free tier, Google may use what's sent to improve its models.
+
+Each report keeps what the resident said, what the check said and why, and what triage did. Problem types' keywords and default priority and urgency are set in the admin.
 
 **Manager pages** (`/employees/`)
 
 - Operations overview: today's job flow by stage, jobs that need attention, and what each officer is working on.
+- Needs a look: the few reports triage couldn't place. Pick the problem type to send one to a job, or reject it with a reason.
 - Dispatch: give a job one case officer plus any number of support workers, take people off a job, and see the assignment history.
 - Review: read the officer's visit report, then approve and close the job or send it back with a note.
 
@@ -53,6 +66,7 @@ Other options:
 | --- | --- |
 | `.\run.ps1 -Local` | Dev server on your machine instead (needs uv), database in Docker |
 | `.\run.ps1 -Prod` | The published production image, as anyone would run it (`-Build` builds it from this folder) |
+| `.\run.ps1 -Ai` | Also run the local AI model for triage (downloads about 3 GB the first time). Combine it with another option, e.g. `.\run.ps1 -Local -Ai` |
 | `.\run.ps1 -Admin` | Create an admin login for `/site-admin/` |
 | `.\run.ps1 -Sql` | Open a SQL prompt on the database |
 | `.\run.ps1 -Pgadmin` | Just the database and pgAdmin |
@@ -85,6 +99,10 @@ The image runs `config.settings.production` with gunicorn as a non-root user, an
 | `DJANGO_SERVE_MEDIA` | No, default `false` | Serve uploaded photos from the container when there's no Cloudinary. |
 | `DJANGO_MIGRATE` / `DJANGO_SEED_DEMO` | No, `true` / `false` | Run migrations / load the demo data on start. |
 | `WEB_CONCURRENCY` | No, default `2` | Gunicorn worker processes. |
+| `TRIAGE_AI` | No, default off | `api` to check report types with a hosted model, `ollama` for a local one. |
+| `TRIAGE_API_KEY` | With `api` | The hosted model's key. |
+| `TRIAGE_API_URL` / `TRIAGE_API_MODEL` | No, Gemini / `gemini-3.5-flash-lite` | Any OpenAI-style chat API and a model on it that reads images. |
+| `OLLAMA_URL` / `OLLAMA_MODEL` | No, `http://localhost:11434` / `gemma3:4b` | Where Ollama runs and which model it uses. Any Ollama model that reads images works. |
 | `ANTHROPIC_API_KEY`, `CLOUDINARY_URL` | No | AI photo check, and photo storage on Cloudinary. |
 
 ## Running it for development
@@ -100,7 +118,7 @@ uv run python manage.py seed_demo
 uv run python manage.py runserver
 ```
 
-`seed_demo` creates a manager (`maya`), two officers (`priya` and `tom`), six jobs at different stages from not yet triaged to awaiting approval, and eight user reports: one behind each job and two new ones with no job yet. Sign in at `/auth/login/` with `<name>@streetfix.test` and the demo password in `employees/management/commands/seed_demo.py`. Every run also marks all accounts' email addresses as verified, so run it again after creating users by hand.
+`seed_demo` creates a manager (`maya`), two officers (`priya` and `tom`), six jobs at different stages from not yet triaged to awaiting approval, and nine user reports: one behind each job and three new ones that it then triages. One starts a new job, one joins the street light job nearby, and one has no clear type, so it waits in Maya's Needs a look list. It also gives the demo problem types their triage rules, and triages any report left untriaged (`python manage.py triage_pending`). Sign in at `/auth/login/` with `<name>@streetfix.test` and the demo password in `employees/management/commands/seed_demo.py`. Every run also marks all accounts' email addresses as verified, so run it again after creating users by hand.
 
 Optional settings: `ANTHROPIC_API_KEY` turns on the photo check, and `CLOUDINARY_URL` stores officers' and residents' photos on Cloudinary instead of in `media/`.
 
@@ -125,9 +143,8 @@ Settings are split into `base`, `development`, `testing` and `production` under 
 ## Still to rebuild
 
 1. **Intake, the rest.** Residents check their report's progress, and an AI assistant fills in the same form for people who prefer to chat.
-2. **Triage.** Staff turn user reports into jobs, set priority and urgency, link duplicates and pass jobs to dispatch.
-3. **Analytics.** Trends in volumes, response times and outcomes.
-4. **Deployment.** Terraform for cloud hosting, and monitoring. The Docker image and GitHub Actions are done.
+2. **Analytics.** Trends in volumes, response times and outcomes.
+3. **Deployment.** Terraform for cloud hosting, and monitoring. The Docker image and GitHub Actions are done.
 
 ## Licence and origin
 

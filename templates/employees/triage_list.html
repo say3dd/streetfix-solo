@@ -1,0 +1,63 @@
+{% extends "employees/manager_base.html" %}
+
+{% block title %}Needs a look{% endblock %}
+
+{% block heading %}
+  <h1>Needs a look</h1>
+  <p class="sub">
+    Reports automatic triage couldn't place on a job, usually because the problem type wasn't clear. Pick the type and the report goes to a job as normal.
+  </p>
+{% endblock heading %}
+
+{% block manager_content %}
+  <section class="card">
+    <div class="card-h">
+      <h2 class="grow">Waiting</h2>
+      {% if reports %}
+        <span class="count">{{ reports|length }}</span>
+      {% else %}
+        <span class="chip ok">All clear</span>
+      {% endif %}
+    </div>
+    {% if reports %}
+      <div class="table-wrap">
+        <table>
+          <tr>
+            <th>Report</th>
+            <th>Resident said</th>
+            <th>Check said</th>
+            <th>Description</th>
+            <th>Waiting</th>
+            <th></th>
+          </tr>
+          {% for report in reports %}
+            <tr>
+              <td class="nowrap">
+                <a href="{% url 'employees:triage_detail' report.pk %}"><b>{{ report.reference }}</b></a>
+              </td>
+              <td>{{ report.issue_type|default:"Not sure" }}</td>
+              <td>
+                {{ report.suggested_issue_type|default:"No match" }}
+                {% if report.suggested_issue_type and not report.classification_confident %}
+                  <span class="small muted">(unsure)</span>
+                {% endif %}
+              </td>
+              <td class="small">{{ report.description|truncatechars:80 }}</td>
+              <td class="small muted nowrap">{{ report.created_at|timesince }}</td>
+              <td class="nowrap">
+                <a
+                  class="btn sm primary"
+                  href="{% url 'employees:triage_detail' report.pk %}"
+                >Open</a>
+              </td>
+            </tr>
+          {% endfor %}
+        </table>
+      </div>
+    {% else %}
+      <div class="empty">
+        <b>Nothing needs a look</b>Every report has been placed on a job.
+      </div>
+    {% endif %}
+  </section>
+{% endblock manager_content %}

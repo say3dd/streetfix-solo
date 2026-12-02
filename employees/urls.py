@@ -15,6 +15,7 @@ from .officer_views import (
     VisitReportView,
     VisitSummaryView,
 )
+from .triage_views import TriageDetailView, TriageListView
 from .views import DispatchDetailView, DispatchListView, EmployeeDashboardView
 
 app_name = "employees"
@@ -27,6 +28,8 @@ urlpatterns = [
         DispatchDetailView.as_view(),
         name="dispatch_detail",
     ),
+    path("triage/", TriageListView.as_view(), name="triage"),
+    path("triage/<int:pk>/", TriageDetailView.as_view(), name="triage_detail"),
     path("my-jobs/", MyJobsView.as_view(), name="my_jobs"),
     path("my-jobs/map/", MapView.as_view(), name="my_map"),
     path("my-jobs/alerts/", AlertsView.as_view(), name="my_alerts"),

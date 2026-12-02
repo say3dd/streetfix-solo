@@ -29,6 +29,7 @@ tmp/
 .env
 .env.*
 !.env.example
+logins.txt
 .vercel
 
 # Local files

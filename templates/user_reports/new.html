@@ -53,6 +53,7 @@
               {% endfor %}
             </select>
           </div>
+          <div class="uk-text-meta uk-margin-small-top">{{ form.issue_type.help_text }}</div>
           {% for error in form.issue_type.errors %}<div class="uk-text-danger uk-text-small">{{ error }}</div>{% endfor %}
         </div>
         <div class="uk-margin">

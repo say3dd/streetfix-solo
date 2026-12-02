@@ -1,7 +1,9 @@
 """What residents tell the council about problems in the street.
 
-A user report is kept exactly as the resident sent it. Turning it into a
-job is a separate, later step, so ``job`` stays empty until then.
+A user report is kept exactly as the resident sent it, including the
+problem type they picked. Triage (``user_reports.triage``) then records
+what it decided alongside: the job it went to, or why a person needs to
+look at it.
 """
 
 import secrets
@@ -36,6 +38,23 @@ class UserReport(models.Model):
         AI_CHAT = "AI_CHAT", "AI assistant"
         STAFF = "STAFF", "Entered by staff"
 
+    class Triage(models.TextChoices):
+        """What triage did with the report."""
+
+        PENDING = "PENDING", "Not triaged yet"
+        NEW_JOB = "NEW_JOB", "Started a new job"
+        ADDED_TO_JOB = "ADDED_TO_JOB", "Added to an existing job"
+        NEEDS_REVIEW = "NEEDS_REVIEW", "Needs a look"
+        REJECTED = "REJECTED", "Rejected"
+
+    class Classifier(models.TextChoices):
+        """What checked the problem type."""
+
+        NONE = "NONE", "Not checked"
+        AI = "AI", "AI model"
+        KEYWORDS = "KEYWORDS", "Keyword rules"
+        STAFF = "STAFF", "Staff"
+
     reference = models.CharField(
         max_length=12, unique=True, default=new_reference, editable=False
     )
@@ -43,6 +62,9 @@ class UserReport(models.Model):
         "employees.IssueType",
         on_delete=models.PROTECT,
         related_name="user_reports",
+        null=True,
+        blank=True,
+        help_text="What the resident picked; empty when they weren't sure.",
     )
     description = models.TextField()
     latitude = models.DecimalField(
@@ -73,6 +95,38 @@ class UserReport(models.Model):
         "employees.Job",
         on_delete=models.PROTECT,
         related_name="user_reports",
+        null=True,
+        blank=True,
+    )
+
+    triage = models.CharField(
+        max_length=20, choices=Triage.choices, default=Triage.PENDING
+    )
+    triaged_at = models.DateTimeField(null=True, blank=True)
+    classified_by = models.CharField(
+        max_length=10, choices=Classifier.choices, default=Classifier.NONE
+    )
+    suggested_issue_type = models.ForeignKey(
+        "employees.IssueType",
+        on_delete=models.SET_NULL,
+        related_name="+",
+        null=True,
+        blank=True,
+        help_text="The type the check thought it was, if any.",
+    )
+    classification_confident = models.BooleanField(default=False)
+    classification_reason = models.CharField(max_length=300, blank=True)
+    reviewed_by = models.ForeignKey(
+        "employees.Employee",
+        on_delete=models.SET_NULL,
+        related_name="reviewed_user_reports",
+        null=True,
+        blank=True,
+    )
+    rejection_reason = models.ForeignKey(
+        "employees.CancellationReason",
+        on_delete=models.PROTECT,
+        related_name="rejected_user_reports",
         null=True,
         blank=True,
     )

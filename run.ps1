@@ -17,6 +17,8 @@
 .EXAMPLE
     .\run.ps1 -Prod -Build # the production image, built from this folder
 .EXAMPLE
+    .\run.ps1 -Ai          # also run the local AI model that checks report types
+.EXAMPLE
     .\run.ps1 -Admin       # create an admin login for /site-admin/
 .EXAMPLE
     .\run.ps1 -Sql         # open a SQL prompt on the database
@@ -29,6 +31,7 @@ param(
     [switch]$Local,
     [switch]$Prod,
     [switch]$Build,
+    [switch]$Ai,
     [switch]$Admin,
     [switch]$Sql,
     [switch]$Pgadmin,
@@ -80,6 +83,17 @@ function Start-Pgadmin {
     Invoke-Step "Starting pgAdmin" { docker compose --profile tools up -d --wait pgadmin }
 }
 
+# Automatic triage checks each report's problem type with a local model in
+# Ollama. The first run downloads the model (a few GB) into a Docker volume.
+function Start-Ollama {
+    $model = if ($env:OLLAMA_MODEL) { $env:OLLAMA_MODEL } else { "gemma3:4b" }
+    $env:TRIAGE_AI = "ollama"
+    Invoke-Step "Starting Ollama" { docker compose --profile ai up -d ollama }
+    Invoke-Step "Getting the $model model (slow the first time)" {
+        docker compose --profile ai exec ollama ollama pull $model
+    }
+}
+
 function Test-DevContainerRunning {
     $running = docker compose --profile dev ps --status running --services 2> $null
     return ($running -contains "dev")
@@ -87,13 +101,14 @@ function Test-DevContainerRunning {
 
 if ($Stop) {
     Invoke-Step "Stopping StreetFix and the database (data is kept)" {
-        docker compose --profile app --profile dev --profile tools stop
+        docker compose --profile app --profile dev --profile tools --profile ai stop
     }
     exit 0
 }
 
 Assert-Docker
 Initialize-EnvFile
+if ($Ai) { Start-Ollama }
 
 if ($Sql) {
     Invoke-Step "Starting PostgreSQL" { docker compose up -d --wait db }
