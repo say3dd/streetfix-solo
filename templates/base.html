@@ -29,7 +29,7 @@
   <body class="uk-flex uk-flex-column uk-height-viewport">
     <nav
       class="uk-navbar-container uk-navbar uk-padding uk-padding-remove-vertical"
-      uk-navbar
+      uk-navbar="mode: click; align: right"
     >
       <div class="uk-navbar-left">
         <a class="uk-navbar-item uk-logo" href="{% url 'user_reports:home' %}">
@@ -45,15 +45,31 @@
       </div>
       {% block navbar_links %}
         <div class="uk-navbar-right">
-          <ul class="uk-navbar-nav">
+          {# Wide screens: the links in a row. #}
+          <ul class="uk-navbar-nav uk-visible@s">
             <li><a href="{% url 'user_reports:new' %}">Report a problem</a></li>
+            <li><a href="{% url 'user_reports:track_lookup' %}">Check a report</a></li>
             <li><a href="{% url 'employees:dashboard' %}">Staff sign in</a></li>
           </ul>
+          {# Phones and small tablets: a menu button that opens the same links. #}
+          <a
+            class="uk-navbar-toggle uk-hidden@s"
+            aria-label="Menu"
+            href="#"
+            uk-navbar-toggle-icon
+          ></a>
+          <div class="uk-navbar-dropdown uk-hidden@s">
+            <ul class="uk-nav uk-navbar-dropdown-nav">
+              <li><a href="{% url 'user_reports:new' %}">Report a problem</a></li>
+              <li><a href="{% url 'user_reports:track_lookup' %}">Check a report</a></li>
+              <li><a href="{% url 'employees:dashboard' %}">Staff sign in</a></li>
+            </ul>
+          </div>
         </div>
       {% endblock navbar_links %}
     </nav>
 
-    <main class="uk-section uk-container uk-flex-auto">
+    <main class="uk-section uk-container uk-flex-auto uk-width-1-1">
       {% if messages %}
         <div class="messages" uk-alert>
           {% for message in messages %}

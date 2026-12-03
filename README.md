@@ -13,6 +13,10 @@ The language used throughout the code: a resident sends a **user report**, the c
 - A landing page at `/` that says what the site is for, lists the kinds of problem people can report, points emergencies to 999, and leads to the form.
 - The report form at `/report/new/`. Residents choose the problem type, describe it, drop a pin on the map (or use their device location), add up to 3 photos and optionally leave contact details.
 - Each report gets a readable reference such as `SF-7K2Q9M`, shown on the confirmation page.
+- Residents who leave an email and ask for updates get an email at each step they care about: received, booked in, fixed (or closed without a fix, with the reason). Each email links to a tracking page for the report, which shows the steps but never anyone's name or contact details. A report that joins a job already booked in says so. Each step is emailed once, and only forwards. An email that fails to send is logged and never stops staff updating a job.
+- The confirmation page shows the email updates will go to, so a typo can be fixed there, plus the tracking link to bookmark. Every email has a link to stop them ("Not you?"), which also removes the address from the report.
+- "Check a report" at `/report/track/` finds a report by its reference plus the email or phone number given with it, for anyone without the link. Tries are limited per hour, and one email address can send at most 5 reports a day.
+- `python manage.py forget_old_contacts` removes contact details from reports closed more than 180 days ago, and their tracking links stop working.
 - Reports are saved as `UserReport` and `UserReportPhoto`, then triaged automatically (below).
 
 **Automatic triage** (`user_reports/triage.py`)
@@ -104,6 +108,8 @@ The image runs `config.settings.production` with gunicorn as a non-root user, an
 | `TRIAGE_API_URL` / `TRIAGE_API_MODEL` | No, Gemini / `gemini-3.5-flash-lite` | Any OpenAI-style chat API and a model on it that reads images. |
 | `OLLAMA_URL` / `OLLAMA_MODEL` | No, `http://localhost:11434` / `gemma3:4b` | Where Ollama runs and which model it uses. Any Ollama model that reads images works. |
 | `ANTHROPIC_API_KEY`, `CLOUDINARY_URL` | No | AI photo check, and photo storage on Cloudinary. |
+| `SITE_URL` | No, default `http://localhost:8000` | The site's address, used in the links in residents' emails. |
+| `DEFAULT_FROM_EMAIL` | No, default `StreetFix <updates@streetfix.test>` | Who residents' update emails come from. |
 
 ## Running it for development
 
@@ -142,9 +148,9 @@ Settings are split into `base`, `development`, `testing` and `production` under 
 
 ## Still to rebuild
 
-1. **Intake, the rest.** Residents check their report's progress, and an AI assistant fills in the same form for people who prefer to chat.
+1. **Intake, the rest.** An AI assistant fills in the same form for people who prefer to chat.
 2. **Analytics.** Trends in volumes, response times and outcomes.
-3. **Deployment.** Terraform for cloud hosting, and monitoring. The Docker image and GitHub Actions are done.
+3. **Deployment.** Terraform for cloud hosting, monitoring, an email service for residents' updates (until then, production logs them as failed), and a daily run of `forget_old_contacts`. The Docker image and GitHub Actions are done.
 
 ## Licence and origin
 

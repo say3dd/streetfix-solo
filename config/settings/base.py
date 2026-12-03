@@ -132,6 +132,22 @@ DUPLICATE_RADIUS_METRES = 50
 PRIORITY_BUMP_REPORTS = 3
 
 
+# Updates for residents
+# Residents who leave an email get a tracking link and an email at each step.
+# SITE_URL is where the links in those emails point.
+SITE_URL = (os.environ.get("SITE_URL") or "http://localhost:8000").rstrip("/")
+DEFAULT_FROM_EMAIL = (
+    os.environ.get("DEFAULT_FROM_EMAIL") or "StreetFix <updates@streetfix.test>"
+)
+# Stops one address being used to flood someone's inbox.
+REPORTS_PER_EMAIL_PER_DAY = 5
+# Reference lookups allowed per visitor per hour, so references can't be guessed.
+TRACK_LOOKUPS_PER_HOUR = 10
+# Contact details are deleted, and tracking links stop, this long after a
+# report is closed.
+REPORT_RETENTION_DAYS = 180
+
+
 # Password validation
 # https://docs.djangoproject.com/en/6.1/ref/settings/#auth-password-validators
 

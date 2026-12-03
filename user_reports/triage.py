@@ -26,6 +26,7 @@ from employees.organisation_models import Department, Employee, IssueType
 
 from .classify import Classification, classify
 from .models import UserReport
+from .updates import notify_after_save
 
 OPEN_JOB_EXCLUDED = ("RESOLVED", "CLOSED", "CANCELLED")
 PRIORITY_LADDER = ("LOW", "NORMAL", "HIGH", "CRITICAL")
@@ -43,6 +44,7 @@ def triage_report(report: UserReport, photos: Sequence[bytes] = ()) -> UserRepor
         report.triage = UserReport.Triage.NEEDS_REVIEW
         report.triaged_at = timezone.now()
         report.save()
+        notify_after_save(report)
         return report
     return place_on_job(report, issue_type, notes=triage_note(report, result))
 
@@ -110,6 +112,7 @@ def place_on_job(
     report.save()
     if report.triage == UserReport.Triage.ADDED_TO_JOB:
         raise_priority_if_widely_reported(job)
+    notify_after_save(report)
     return report
 
 
@@ -199,4 +202,5 @@ def reject(
     report.reviewed_by = reviewer
     report.triaged_at = timezone.now()
     report.save()
+    notify_after_save(report)
     return report

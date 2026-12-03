@@ -49,6 +49,8 @@ services:
       TRIAGE_API_URL: ${TRIAGE_API_URL:-}
       TRIAGE_API_KEY: ${TRIAGE_API_KEY:-}
       TRIAGE_API_MODEL: ${TRIAGE_API_MODEL:-}
+      SITE_URL: ${SITE_URL:-http://localhost:8000}
+      DEFAULT_FROM_EMAIL: ${DEFAULT_FROM_EMAIL:-}
     volumes:
       - media:/app/media
     restart: unless-stopped
@@ -75,6 +77,8 @@ services:
       TRIAGE_API_URL: ${TRIAGE_API_URL:-}
       TRIAGE_API_KEY: ${TRIAGE_API_KEY:-}
       TRIAGE_API_MODEL: ${TRIAGE_API_MODEL:-}
+      SITE_URL: ${SITE_URL:-http://localhost:8000}
+      DEFAULT_FROM_EMAIL: ${DEFAULT_FROM_EMAIL:-}
     volumes:
       - .:/app
 

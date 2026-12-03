@@ -5,7 +5,7 @@
 {% block content %}
   <div class="uk-flex uk-flex-center">
     <div
-      class="uk-card uk-card-default uk-card-body uk-width-1-2@m uk-text-center"
+      class="uk-card uk-card-default uk-card-body uk-width-1-1 uk-width-1-2@m uk-text-center"
     >
       <span class="uk-text-success" uk-icon="icon: check; ratio: 2"></span>
       <h1 class="uk-h2 uk-margin-small-top">Thanks, we've got your report</h1>
@@ -14,11 +14,46 @@
       <p class="uk-text-muted uk-text-small">
         {{ report.issue_type|default:"Problem type to be confirmed" }}{% if report.location_text %} · {{ report.location_text }}{% endif %}
       </p>
-      {% if report.wants_updates %}
-        <p class="uk-text-small">We'll send updates to the contact details you gave us.</p>
-      {% else %}
-        <p class="uk-text-small uk-text-muted">Keep the reference if you want to ask us about it later.</p>
+
+      {% if gets_emails %}
+        <p>
+          We'll email updates to <strong>{{ report.email }}</strong>.
+          {% if can_change_email and not show_form %}
+            <a href="?change">Not right? Change it</a>
+          {% endif %}
+        </p>
+      {% elif report.wants_updates %}
+        <p class="uk-text-small">We can only send updates by email for now, so keep the link below.</p>
       {% endif %}
+
+      {% if show_form and can_change_email %}
+        <form
+          class="uk-form-stacked uk-text-left uk-margin"
+          method="post"
+          novalidate
+        >
+          {% csrf_token %}
+          <label class="uk-form-label" for="{{ form.email.id_for_label }}">Send updates to</label>
+          <div class="uk-form-controls">
+            <input
+              id="{{ form.email.id_for_label }}"
+              class="uk-input{% if form.email.errors %}
+                       uk-form-danger{% endif %}"
+              autocomplete="email"
+              name="{{ form.email.html_name }}"
+              type="email"
+              value="{{ form.email.value|default:'' }}"
+            >
+          </div>
+          {% for error in form.email.errors %}<div class="uk-text-danger uk-text-small">{{ error }}</div>{% endfor %}
+          <button class="uk-button uk-button-primary uk-margin-small-top" type="submit">Save email</button>
+        </form>
+      {% endif %}
+
+      <p class="uk-margin-medium-top">
+        <a class="uk-button uk-button-primary" href="{{ track_url }}">See how it's going</a>
+      </p>
+      <p class="uk-text-small uk-text-muted">Bookmark that page to check on your report at any time.</p>
       <a
         class="uk-button uk-button-default"
         href="{% url 'user_reports:new' %}"

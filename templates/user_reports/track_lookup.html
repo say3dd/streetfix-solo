@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+
+{% block title %}Check a report · {{ site_name }}{% endblock title %}
+
+{% block content %}
+  <div class="uk-flex uk-flex-center">
+    <div
+      class="uk-card uk-card-default uk-card-body uk-width-1-1 uk-width-1-2@m"
+    >
+      <h1 class="uk-h2">Check a report</h1>
+      <p>
+        If we emailed you, the link in the email is the quickest way.
+        Otherwise, enter your reference and the email or phone number you gave us.
+      </p>
+      {% if form.non_field_errors %}
+        <div class="uk-alert-danger" uk-alert>
+          {% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}
+        </div>
+      {% endif %}
+      <form class="uk-form-stacked" method="post" novalidate>
+        {% csrf_token %}
+        {% for field in form %}
+          <div class="uk-margin">
+            <label class="uk-form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+            <div class="uk-form-controls">
+              <input
+                id="{{ field.id_for_label }}"
+                class="uk-input{% if field.errors %}
+                         uk-form-danger{% endif %}"
+                name="{{ field.html_name }}"
+                type="text"
+                value="{{ field.value|default:'' }}"
+              >
+            </div>
+            {% if field.help_text %}<div class="uk-text-meta uk-margin-small-top">{{ field.help_text }}</div>{% endif %}
+            {% for error in field.errors %}<div class="uk-text-danger uk-text-small">{{ error }}</div>{% endfor %}
+          </div>
+        {% endfor %}
+        <button class="uk-button uk-button-primary" type="submit">Find my report</button>
+      </form>
+    </div>
+  </div>
+{% endblock content %}

@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+
+{% block title %}Stop emails · {{ site_name }}{% endblock title %}
+
+{% block content %}
+  <div class="uk-flex uk-flex-center">
+    <div
+      class="uk-card uk-card-default uk-card-body uk-width-1-1 uk-width-1-2@m uk-text-center"
+    >
+      {% if done %}
+        <h1 class="uk-h2">Done</h1>
+        <p>We won't send any more emails about report {{ report.reference }}, and we've removed the email address from it.</p>
+      {% else %}
+        <h1 class="uk-h2">Stop emails about {{ report.reference }}?</h1>
+        <p>If this report wasn't from you, or you'd rather not hear about it, we'll stop the emails and remove the address from the report.</p>
+        <form method="post">
+          {% csrf_token %}
+          <button class="uk-button uk-button-primary" type="submit">Stop the emails</button>
+        </form>
+      {% endif %}
+    </div>
+  </div>
+{% endblock content %}

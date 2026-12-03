@@ -1,10 +1,13 @@
 """The public form residents use to report a problem."""
 
+from datetime import timedelta
 from typing import Any
 
 from django import forms
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import UploadedFile
+from django.utils import timezone
 
 from employees.organisation_models import IssueType
 
@@ -103,6 +106,21 @@ class UserReportForm(forms.ModelForm):  # type: ignore[type-arg]
             raise ValidationError("Tell us a little more (at least 10 characters).")
         return text
 
+    def clean_email(self) -> str:
+        """Limit how many reports one address can send a day."""
+        email = str(self.cleaned_data.get("email") or "").strip()
+        if email:
+            since = timezone.now() - timedelta(days=1)
+            sent_today = UserReport.objects.filter(
+                email__iexact=email, created_at__gte=since
+            ).count()
+            if sent_today >= settings.REPORTS_PER_EMAIL_PER_DAY:
+                raise ValidationError(
+                    "We've had a lot of reports from this email today. "
+                    "Try again tomorrow, or leave the email out."
+                )
+        return email
+
     def clean(self) -> dict[str, Any]:
         """Updates need an email address or phone number to go to."""
         cleaned: dict[str, Any] = super().clean() or {}
@@ -113,3 +131,30 @@ class UserReportForm(forms.ModelForm):  # type: ignore[type-arg]
                 "Add an email address or phone number so we can send updates.",
             )
         return cleaned
+
+
+class ChangeEmailForm(forms.Form):
+    """Correct the email address updates go to."""
+
+    email = forms.EmailField(label="Email", max_length=254)
+
+
+class TrackLookupForm(forms.Form):
+    """Find a report by its reference and the contact details given with it."""
+
+    reference = forms.CharField(
+        label="Reference",
+        max_length=12,
+        help_text="It starts with SF-, for example SF-7K2Q9M.",
+    )
+    contact = forms.CharField(
+        label="The email or phone number you gave us",
+        max_length=254,
+    )
+
+    def clean_reference(self) -> str:
+        """Accept the reference however it was typed."""
+        text = str(self.cleaned_data["reference"]).strip().upper().replace(" ", "")
+        if not text.startswith("SF-"):
+            text = f"SF-{text.removeprefix('SF')}"
+        return text

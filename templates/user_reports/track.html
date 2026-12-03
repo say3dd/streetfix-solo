@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+
+{% block title %}Report {{ report.reference }} · {{ site_name }}{% endblock title %}
+
+{% block extra_head %}
+  {% load static %}
+
+  <link href="{% static 'css/user-reports.css' %}" rel="stylesheet">
+{% endblock extra_head %}
+
+{% block content %}
+  <div class="uk-flex uk-flex-center">
+    <div
+      class="uk-card uk-card-default uk-card-body uk-width-1-1 uk-width-1-2@m"
+    >
+      {% if expired %}
+        <h1 class="uk-h2">Report {{ report.reference }}</h1>
+        <p>This report was closed a while ago, so its details are no longer available.</p>
+      {% else %}
+        <div class="uk-text-center">
+          <p class="uk-text-muted uk-margin-remove">Report {{ report.reference }}</p>
+          <h1 class="uk-h2 uk-margin-small-top">{{ issue_type }}</h1>
+          {% if report.location_text %}<p class="uk-text-large uk-margin-small">{{ report.location_text }}</p>{% endif %}
+        </div>
+
+        <ol class="journey">
+          {% for step in steps %}
+            <li
+              class="journey-step{% if step.done %}
+                       is-done{% endif %}{% if step.current %}
+                       is-current{% endif %}{% if step.line_done %}
+                       line-done{% endif %}{% if step.closed %}
+                       is-closed{% endif %}"
+            >
+              <span class="journey-marker" aria-hidden="true">
+                {% if step.closed %}
+                  <span uk-icon="icon: close"></span>
+                {% elif step.done %}
+                  <span uk-icon="icon: check"></span>
+                {% else %}
+                  {{ forloop.counter }}
+                {% endif %}
+              </span>
+              <div class="journey-text">
+                <div class="journey-label">
+                  {{ step.label }}
+                  {% if step.current %}<span class="journey-now">Now</span>{% endif %}
+                </div>
+                {% if step.when %}<div class="journey-when">{{ step.when|date:"j F Y" }}</div>{% endif %}
+                {% if step.note %}<div class="journey-note">{{ step.note }}</div>{% endif %}
+              </div>
+            </li>
+          {% endfor %}
+        </ol>
+
+        {% if gets_emails %}
+          <p class="uk-text-small uk-text-muted uk-text-center">We'll email you when this changes.</p>
+        {% endif %}
+      {% endif %}
+      <div class="uk-text-center">
+        <a
+          class="uk-button uk-button-default"
+          href="{% url 'user_reports:new' %}"
+        >Report another problem</a>
+      </div>
+    </div>
+  </div>
+{% endblock content %}
