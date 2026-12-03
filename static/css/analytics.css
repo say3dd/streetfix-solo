@@ -17,3 +17,11 @@
 .drill .row-line{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid var(--line);font-size:13px}
 .drill .row-line:last-child{border-bottom:0}
 @media (max-width:900px){.kpis,.kpis.k3{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.filters{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px 16px;padding:14px 20px}
+.filter{display:flex;flex-direction:column;gap:4px;min-width:150px;flex:1 1 150px}
+.filter label{font-size:12px;font-weight:500;color:var(--muted)}
+.filter input,.filter select{font:inherit;font-size:13px;color:var(--ink);background:var(--surface);border:1px solid var(--line-2);border-radius:var(--radius-sm);padding:6px 10px;height:34px}
+.filter input:focus,.filter select:focus{outline:2px solid var(--accent-soft);border-color:var(--accent)}
+.filter.has-error input,.filter.has-error select{border-color:var(--danger)}
+.filter .error{color:var(--danger);font-size:12px}
+.filter-actions{display:flex;gap:8px;align-items:center}

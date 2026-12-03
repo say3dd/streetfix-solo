@@ -1,11 +1,14 @@
 """Forms for the employees application."""
 
+from datetime import date
 from typing import Any
 
 from django import forms
+from django.utils import timezone
 
-from .job_models import Job
-from .organisation_models import Employee
+from .analytics import PRIORITY_ORDER, Filters
+from .job_models import Job, Priority
+from .organisation_models import Department, Employee, IssueType
 
 
 class AssignWorkForm(forms.Form):
@@ -98,3 +101,90 @@ class CommentForm(forms.Form):
             }
         ),
     )
+
+
+class AnalyticsFilterForm(forms.Form):
+    """Narrow the analytics page to some dates, a problem type, priority or officer.
+
+    Every field is optional. Dates go together: with both set they replace
+    the preset period; with one missing, the preset is used.
+    """
+
+    MAX_DAYS = 3 * 366
+
+    start = forms.DateField(
+        label="From", required=False, widget=forms.DateInput(attrs={"type": "date"})
+    )
+    end = forms.DateField(
+        label="To", required=False, widget=forms.DateInput(attrs={"type": "date"})
+    )
+    issue_type = forms.ModelChoiceField(
+        label="Problem type",
+        queryset=IssueType.objects.none(),
+        required=False,
+        empty_label="All problem types",
+    )
+    priority = forms.ModelChoiceField(
+        queryset=Priority.objects.none(),
+        required=False,
+        empty_label="All priorities",
+    )
+    officer = forms.ModelChoiceField(
+        label="Case officer",
+        queryset=Employee.objects.none(),
+        required=False,
+        empty_label="All officers",
+    )
+
+    def __init__(self, *args: Any, department: Department, **kwargs: Any) -> None:
+        """Offer only the manager's own department's types and staff."""
+        super().__init__(*args, **kwargs)
+        fields = self.fields
+        fields["issue_type"].queryset = IssueType.objects.filter(  # type: ignore[attr-defined]
+            department=department
+        ).order_by("name")
+        priorities = Priority.objects.all()
+        order = {code: index for index, code in enumerate(PRIORITY_ORDER)}
+        fields["priority"].queryset = priorities  # type: ignore[attr-defined]
+        fields["priority"].choices = [("", "All priorities")] + [  # type: ignore[attr-defined]
+            (p.pk, p.label)
+            for p in sorted(priorities, key=lambda p: order.get(p.code, len(order)))
+        ]
+        fields["officer"].queryset = Employee.objects.filter(  # type: ignore[attr-defined]
+            department=department, user__is_active=True
+        ).order_by("name")
+
+    def clean(self) -> dict[str, Any]:
+        """Check the dates make a sensible range, and none is in the future."""
+        data = super().clean() or {}
+        start, end = data.get("start"), data.get("end")
+        today = timezone.localdate()
+        if start and start > today:
+            self.add_error("start", "Pick a date that isn't in the future.")
+        if end and end > today:
+            data["end"] = today
+            end = today
+        if start and end and start > end:
+            self.add_error("end", "The end date must be on or after the start date.")
+        elif start and end and (end - start).days > self.MAX_DAYS:
+            self.add_error("end", "Pick a range of three years or less.")
+        if bool(start) != bool(end):
+            missing = "end" if start else "start"
+            self.add_error(missing, "Pick both dates, or neither.")
+        return data
+
+    def dates(self) -> tuple[date, date] | None:
+        """Return the chosen first and last days, or None to use the preset."""
+        if not self.is_valid():
+            return None
+        start, end = self.cleaned_data.get("start"), self.cleaned_data.get("end")
+        return (start, end) if start and end else None
+
+    def filters(self) -> Filters:
+        """Return the chosen type, priority and officer; empty if invalid."""
+        if not self.is_valid():
+            return Filters()
+        data = self.cleaned_data
+        return Filters(
+            data.get("issue_type"), data.get("priority"), data.get("officer")
+        )

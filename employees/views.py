@@ -22,7 +22,7 @@ from user_reports.triage import needs_review
 from . import approval, geo
 from .analytics import PERIODS, analytics
 from .dispatch import NOT_YET_TRIAGED, assign_work, dispatchable_work, remove_from_work
-from .forms import AssignWorkForm, RemoveFromWorkForm
+from .forms import AnalyticsFilterForm, AssignWorkForm, RemoveFromWorkForm
 from .job_models import Job, JobAssignment
 from .organisation_models import Employee
 from .overview import (
@@ -152,12 +152,23 @@ class AnalyticsView(ManagerMixin, TemplateView):
         """Gather the department's figures for the chosen period."""
         context = super().get_context_data(**kwargs)
         department = self.manager().department
-        figures = analytics(department, self.request.GET.get("period", ""))
+        form = AnalyticsFilterForm(self.request.GET or None, department=department)
+        figures = analytics(
+            department,
+            self.request.GET.get("period", ""),
+            dates=form.dates(),
+            filters=form.filters(),
+        )
         context.update(figures)
         context.update(
             self.shell_context("analytics"),
             department=department,
             periods=[(key, label) for key, (label, _) in PERIODS.items()],
+            form=form,
+            filtered=any(
+                self.request.GET.get(name)
+                for name in ("start", "end", "issue_type", "priority", "officer")
+            ),
         )
         return context
 

@@ -1,10 +1,13 @@
 """Figures for a manager's analytics page: how the department has been doing.
 
 The overview shows what is happening now; this looks back over a period
-(the last 30 days, 90 days or 12 months) and compares it with the period
-before. Everything is worked out from what the app already records: when
-reports and jobs came in, when a job was first booked in with an officer,
-how it ended, and what triage did with each report.
+(the last 30 days, 90 days, 12 months, or any dates the manager picks) and
+compares it with the period before. The figures can be narrowed to one
+problem type, priority or case officer.
+
+Everything is worked out from what the app already records: when reports
+and jobs came in, when a job was first booked in with an officer, how it
+ended, and what triage did with each report.
 
 The figures are about the work that came in during the period: a job
 reported in the period and fixed after it still counts as fixed.
@@ -13,7 +16,7 @@ reported in the period and fixed after it still counts as fixed.
 from collections import Counter
 from collections.abc import Iterable
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import date, datetime, time, timedelta
 from math import ceil
 from typing import Any
 
@@ -24,7 +27,7 @@ from user_reports.models import UserReport
 from user_reports.updates import BOOKED_STATUSES
 
 from .job_models import Job, JobStatusChange, Priority, VisitReport
-from .organisation_models import Department
+from .organisation_models import Department, Employee, IssueType
 
 DAY = timedelta(days=1)
 SLOW = timedelta(days=7)
@@ -89,6 +92,15 @@ class JobFacts:
     visits: int = 0
 
 
+@dataclass(frozen=True)
+class Filters:
+    """What a manager has narrowed the figures down to; empty means everything."""
+
+    issue_type: IssueType | None = None
+    priority: Priority | None = None
+    officer: Employee | None = None
+
+
 @dataclass
 class Window:
     """The reports and jobs that came in between two moments."""
@@ -123,9 +135,50 @@ def buckets(period: str, now: datetime | None = None) -> list[Bucket]:
     return result
 
 
-def _department_reports(department: Department) -> Any:
-    """Return the department's reports: by their job, or their type if no job."""
-    return UserReport.objects.filter(
+def custom_buckets(first: date, last: date) -> tuple[list[Bucket], str]:
+    """Split the days from first to last (inclusive) into bars, oldest first.
+
+    Days for up to a month, weeks for up to six months, months beyond that.
+    The first and last bars are cut to fit the range. Also return what one
+    bar is called: day, week or month.
+    """
+    start = timezone.make_aware(datetime.combine(first, time()))
+    end = timezone.make_aware(datetime.combine(last + DAY, time()))
+    days = (end - start).days
+    result = []
+    if days <= 31:
+        moment = start
+        while moment < end:
+            result.append(Bucket(f"{moment.day} {moment:%b}", moment, moment + DAY))
+            moment += DAY
+        return result, "day"
+    if days <= 183:
+        moment = start
+        while moment < end:
+            stop = min(moment + 7 * DAY, end)
+            result.append(Bucket(f"{moment.day} {moment:%b}", moment, stop))
+            moment = stop
+        return result, "week"
+    moment = start
+    while moment < end:
+        next_month = timezone.make_aware(
+            datetime.combine(
+                (moment.date().replace(day=1) + 32 * DAY).replace(day=1), time()
+            )
+        )
+        stop = min(next_month, end)
+        result.append(Bucket(f"{moment:%b %Y}", moment, stop))
+        moment = stop
+    return result, "month"
+
+
+def _department_reports(department: Department, filters: Filters) -> Any:
+    """Return the department's reports, by their job or their type if no job.
+
+    Filters for priority and officer only match reports that reached a job,
+    since those belong to jobs, not reports.
+    """
+    reports = UserReport.objects.filter(
         Q(job__issue_type__department=department)
         | Q(job__isnull=True, issue_type__department=department)
         | Q(
@@ -134,6 +187,19 @@ def _department_reports(department: Department) -> Any:
             suggested_issue_type__department=department,
         )
     )
+    if filters.issue_type is not None:
+        reports = reports.filter(
+            Q(job__issue_type=filters.issue_type)
+            | Q(job__isnull=True, issue_type=filters.issue_type)
+        )
+    if filters.priority is not None:
+        reports = reports.filter(job__priority=filters.priority)
+    if filters.officer is not None:
+        reports = reports.filter(
+            job__assignments__employee=filters.officer,
+            job__assignments__is_case_officer=True,
+        ).distinct()
+    return reports
 
 
 def _booked_at(job: Job) -> datetime | None:
@@ -171,21 +237,38 @@ def job_facts(job: Job) -> JobFacts:
     return facts
 
 
-def window(department: Department, start: datetime, end: datetime) -> Window:
+def _department_jobs(department: Department, filters: Filters) -> Any:
+    """Return the department's jobs, narrowed by the filters."""
+    jobs = Job.objects.filter(issue_type__department=department)
+    if filters.issue_type is not None:
+        jobs = jobs.filter(issue_type=filters.issue_type)
+    if filters.priority is not None:
+        jobs = jobs.filter(priority=filters.priority)
+    if filters.officer is not None:
+        jobs = jobs.filter(
+            assignments__employee=filters.officer, assignments__is_case_officer=True
+        ).distinct()
+    return jobs
+
+
+def window(
+    department: Department,
+    start: datetime,
+    end: datetime,
+    filters: Filters | None = None,
+) -> Window:
     """Gather the department's reports and jobs that came in between two moments."""
+    filters = filters or Filters()
     reports = list(
-        _department_reports(department)
+        _department_reports(department, filters)
         .filter(created_at__gte=start, created_at__lt=end)
         .select_related(
             "issue_type", "suggested_issue_type", "rejection_reason", "job__issue_type"
         )
     )
     jobs = (
-        Job.objects.filter(
-            issue_type__department=department,
-            created_at__gte=start,
-            created_at__lt=end,
-        )
+        _department_jobs(department, filters)
+        .filter(created_at__gte=start, created_at__lt=end)
         .select_related("issue_type", "priority", "status", "cancellation_reason")
         .prefetch_related(
             Prefetch(
@@ -256,7 +339,8 @@ def tiles(current: Window, previous: Window) -> list[Tile]:
     fix_before = median(facts.to_fix for facts in previous.jobs)
     fixed, fixed_before = _fixed_count(current.jobs), _fixed_count(previous.jobs)
     return [
-        Tile("Reports received", str(received), *change(received, received_before)),
+        # More or fewer reports is neither good nor bad news, so no colour.
+        Tile("Reports received", str(received), change(received, received_before)[0]),
         Tile(
             "Median time to book in",
             describe(book_in),
@@ -408,26 +492,52 @@ def triage_tiles(current: Window) -> list[Tile]:
     ]
 
 
+def _day(moment: date) -> str:
+    return f"{moment.day} {moment:%b %Y}"
+
+
 def analytics(
-    department: Department, period: str, now: datetime | None = None
+    department: Department,
+    period: str = DEFAULT_PERIOD,
+    now: datetime | None = None,
+    *,
+    dates: tuple[date, date] | None = None,
+    filters: Filters | None = None,
 ) -> dict[str, Any]:
-    """Return everything the analytics page shows for the department."""
-    if period not in PERIODS:
-        period = DEFAULT_PERIOD
-    periods = buckets(period, now)
+    """Return everything the analytics page shows for the department.
+
+    ``dates`` (first and last day, inclusive) replaces the preset period.
+    """
+    filters = filters or Filters()
+    if dates is not None:
+        periods, bucket_name = custom_buckets(*dates)
+        period = ""
+        label = f"{_day(dates[0])} to {_day(dates[1])}"
+        span = "same length of time"
+    else:
+        if period not in PERIODS:
+            period = DEFAULT_PERIOD
+        periods = buckets(period, now)
+        bucket_name = "month" if PERIODS[period][1] >= 365 else "week"
+        label = PERIODS[period][0]
+        span = label.removeprefix("Last ")
     start, end = periods[0].start, periods[-1].end
-    current = window(department, start, end)
+    current = window(department, start, end, filters)
     # Only compare with the period before when there is data for all of it;
     # otherwise a part-empty period makes every figure look like a big rise.
     earlier = start - (end - start)
-    compared = _department_reports(department).filter(created_at__lt=earlier).exists()
+    compared = (
+        _department_reports(department, filters).filter(created_at__lt=earlier).exists()
+    )
     previous = (
-        window(department, earlier, start) if compared else Window(earlier, start)
+        window(department, earlier, start, filters)
+        if compared
+        else Window(earlier, start)
     )
     return {
         "period": period,
-        "period_label": PERIODS[period][0],
-        "period_span": PERIODS[period][0].removeprefix("Last "),
+        "period_label": label,
+        "period_span": span,
         "compared": compared,
         "tiles": tiles(current, previous),
         "triage": triage_tiles(current),
@@ -436,5 +546,5 @@ def analytics(
             "speed": speed_chart(current),
             "outcomes": outcomes_chart(current),
         },
-        "bucket_name": "month" if PERIODS[period][1] >= 365 else "week",
+        "bucket_name": bucket_name,
     }
