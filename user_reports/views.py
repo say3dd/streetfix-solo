@@ -1,13 +1,15 @@
 """Public pages for reporting a problem."""
 
+from collections.abc import Callable
 from typing import Any
 
 from django.conf import settings
+from django.contrib import messages
 from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import UploadedFile
 from django.db import transaction
-from django.http import HttpRequest, HttpResponse, HttpResponseRedirect
+from django.http import HttpRequest, HttpResponse, HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.decorators import method_decorator
@@ -17,6 +19,13 @@ from global_login_required import login_not_required
 from employees.organisation_models import IssueType
 from employees.photo_storage import store_photo
 
+from .chat import (
+    GREETING,
+    MAX_MESSAGE_LENGTH,
+    chat_enabled,
+    next_turn,
+    resident_text,
+)
 from .forms import ChangeEmailForm, TrackLookupForm, UserReportForm
 from .models import UserReport, UserReportPhoto
 from .triage import triage_report
@@ -32,6 +41,9 @@ from .updates import (
 )
 
 LAST_REFERENCE_KEY = "last_user_report"
+# The chat so far, and the report it has drafted, kept in the session.
+CHAT_KEY = "report_chat"
+CHAT_DRAFT_KEY = "report_chat_draft"
 EMAIL_CHANGES_KEY = "email_changes"
 # Corrections allowed per report sent, so the thanks page can't be used
 # to email lots of strangers.
@@ -68,30 +80,150 @@ class NewUserReportView(View):
         context: dict[str, Any] = {
             "form": form,
             "map_centre": settings.FIELD_DEPOT,
+            "chat_enabled": chat_enabled(),
         }
         return render(request, self.template_name, context)
 
     def get(self, request: HttpRequest) -> HttpResponse:
-        """Show an empty form, with the problem type chosen if the link gave one."""
+        """Show an empty form, with the problem type chosen if the link gave one.
+
+        Coming from the chat (``?from=chat``), what the resident already told
+        the assistant is filled in, so nothing they typed is lost.
+        """
         chosen = request.GET.get("type", "")
-        initial = {"issue_type": int(chosen)} if chosen.isdigit() else {}
+        initial: dict[str, Any] = (
+            {"issue_type": int(chosen)} if chosen.isdigit() else {}
+        )
+        if request.GET.get("from") == "chat":
+            draft = request.session.get(CHAT_DRAFT_KEY) or {}
+            initial.update(
+                {
+                    "description": draft.get("description", ""),
+                    "location_text": draft.get("location_text", ""),
+                    "issue_type": draft.get("issue_type"),
+                }
+            )
         return self.page(request, UserReportForm(initial=initial))
 
     def post(self, request: HttpRequest) -> HttpResponse:
         """Save the report and its photos, then show the reference."""
         form = UserReportForm(request.POST, request.FILES)
-        if not form.is_valid():
-            return self.page(request, form)
-        photos = [read_upload(image) for image in form.cleaned_data["photos"]]
-        try:
-            report = save_report(form)
-        except ValidationError as error:
-            form.add_error("photos", error)
-            return self.page(request, form)
-        # After saving, so a slow or missing AI model never loses a report.
-        triage_report(report, photos)
-        request.session[LAST_REFERENCE_KEY] = report.reference
-        return redirect("user_reports:thanks")
+        return submit_report(request, form, self.page)
+
+
+def submit_report(
+    request: HttpRequest,
+    form: UserReportForm,
+    show_errors: Callable[[HttpRequest, UserReportForm], HttpResponse],
+    channel: str = UserReport.Channel.FORM,
+) -> HttpResponse:
+    """Save a sent report and its photos, triage it, and show the reference."""
+    if not form.is_valid():
+        return show_errors(request, form)
+    photos = [read_upload(image) for image in form.cleaned_data["photos"]]
+    form.instance.channel = channel
+    try:
+        report = save_report(form)
+    except ValidationError as error:
+        form.add_error("photos", error)
+        return show_errors(request, form)
+    # After saving, so a slow or missing AI model never loses a report.
+    triage_report(report, photos)
+    request.session[LAST_REFERENCE_KEY] = report.reference
+    return redirect("user_reports:thanks")
+
+
+@method_decorator(login_not_required, name="dispatch")
+class ChatView(View):
+    """Report a problem by chatting with an assistant."""
+
+    def get(self, request: HttpRequest) -> HttpResponse:
+        """Start a new chat, or send people to the form if there's no AI."""
+        if not chat_enabled():
+            return redirect("user_reports:new")
+        request.session[CHAT_KEY] = [{"role": "assistant", "text": GREETING}]
+        request.session.pop(CHAT_DRAFT_KEY, None)
+        context = {
+            "greeting": GREETING,
+            "issue_types": IssueType.objects.order_by("name"),
+            "map_centre": settings.FIELD_DEPOT,
+            "max_length": MAX_MESSAGE_LENGTH,
+        }
+        return render(request, "user_reports/chat.html", context)
+
+
+@method_decorator(login_not_required, name="dispatch")
+class ChatMessageView(View):
+    """One message from the resident; answers with the assistant's reply as JSON."""
+
+    def post(self, request: HttpRequest) -> JsonResponse:
+        """Add the message to the chat and ask the assistant what to say next."""
+        chat = request.session.get(CHAT_KEY)
+        if not chat_enabled() or not chat:
+            return JsonResponse({"error": "start_again"}, status=409)
+        text = " ".join(request.POST.get("message", "").split())
+        if not text:
+            return JsonResponse({"error": "empty"}, status=400)
+        if len(text) > MAX_MESSAGE_LENGTH:
+            return JsonResponse({"error": "too_long"}, status=400)
+        key = f"chat-messages:{client_address(request)}"
+        sent = cache.get(key, 0)
+        if sent >= settings.CHAT_MESSAGES_PER_HOUR:
+            return JsonResponse({"error": "too_many"}, status=429)
+        cache.set(key, sent + 1, timeout=60 * 60)
+
+        chat = [*chat, {"role": "user", "text": text}]
+        turn = next_turn(chat)
+        if turn is None:
+            # Keep what they said, so the form can start from it.
+            request.session[CHAT_DRAFT_KEY] = {
+                "description": resident_text(chat),
+                "location_text": "",
+                "issue_type": None,
+            }
+            # Django doesn't save the session for 5xx responses by itself.
+            request.session.save()
+            return JsonResponse(
+                {
+                    "error": "unavailable",
+                    "form_url": f"{reverse('user_reports:new')}?from=chat",
+                },
+                status=503,
+            )
+        chat.append({"role": "assistant", "text": turn.reply})
+        request.session[CHAT_KEY] = chat
+        data = turn.as_json()
+        request.session[CHAT_DRAFT_KEY] = data["draft"]
+        return JsonResponse(data)
+
+
+@method_decorator(login_not_required, name="dispatch")
+class ChatSendView(View):
+    """The chat's summary card: save the report like the form does."""
+
+    def show_errors(self, request: HttpRequest, form: UserReportForm) -> HttpResponse:
+        """Show anything that needs fixing on the ordinary form."""
+        messages.warning(
+            request,
+            "Nearly there. Please check the highlighted parts, and add your "
+            "photos again if you had any.",
+        )
+        return render(
+            request,
+            "user_reports/new.html",
+            {"form": form, "map_centre": settings.FIELD_DEPOT},
+        )
+
+    def post(self, request: HttpRequest) -> HttpResponse:
+        """Save the report and its photos, then show the reference."""
+        form = UserReportForm(request.POST, request.FILES)
+        response = submit_report(
+            request, form, self.show_errors, channel=UserReport.Channel.AI_CHAT
+        )
+        if form.is_valid():
+            request.session.pop(CHAT_KEY, None)
+            request.session.pop(CHAT_DRAFT_KEY, None)
+        return response
 
 
 def read_upload(image: UploadedFile[Any]) -> bytes:
