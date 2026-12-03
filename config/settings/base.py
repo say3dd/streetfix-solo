@@ -126,6 +126,8 @@ TRIAGE_API_URL = (
 ).rstrip("/")
 TRIAGE_API_KEY = os.environ.get("TRIAGE_API_KEY", "")
 TRIAGE_API_MODEL = os.environ.get("TRIAGE_API_MODEL") or "gemini-3.5-flash-lite"
+# Chat reporting uses the same model; this caps messages per IP address.
+CHAT_MESSAGES_PER_HOUR = 60
 # A report joins an open job of the same type within this many metres.
 DUPLICATE_RADIUS_METRES = 50
 # A job's priority goes up one level when this many reports are on it.

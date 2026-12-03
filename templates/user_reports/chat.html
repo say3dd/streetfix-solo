@@ -1,0 +1,206 @@
+{% extends "base.html" %}
+
+{% load static %}
+
+{% block title %}Report a problem by chat · {{ site_name }}{% endblock title %}
+
+{% block extra_head %}
+  <link
+    crossorigin=""
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    rel="stylesheet"
+  >
+  <link href="{% static 'css/user-reports.css' %}" rel="stylesheet">
+{% endblock extra_head %}
+
+{% block content %}
+  <div class="chat-page uk-card uk-card-default">
+    <header class="chat-head">
+      <h1 class="uk-h4 uk-margin-remove">Report a problem</h1>
+      <p class="uk-text-small uk-text-muted uk-margin-remove">Chat with {{ site_name }}</p>
+    </header>
+
+    {# Anything already said carries over to the form. #}
+    <div class="chat-switch">
+      <span class="chat-switch-icon" uk-icon="icon: file-edit; ratio: 1.1"></span>
+      <div class="uk-flex-1">
+        <b>Prefer a form?</b>
+        <div class="uk-text-small">Switch at any time. Anything you've told us comes with you.</div>
+      </div>
+      <a
+        class="chat-switch-button"
+        href="{% url 'user_reports:new' %}?from=chat"
+      >Use the form <span uk-icon="icon: arrow-right"></span></a>
+    </div>
+
+    <div
+      id="chat-log"
+      class="chat-log"
+      aria-live="polite"
+      data-form-url="{% url 'user_reports:new' %}?from=chat"
+      data-message-url="{% url 'user_reports:chat_message' %}"
+    >
+      <div class="chat-bubble bot">{{ greeting }}</div>
+
+      {# Shown once the assistant knows enough. #}
+      <div id="chat-map-step" class="chat-card" hidden>
+        <div
+          id="chat-map"
+          class="chat-map"
+          data-lat="{{ map_centre.lat }}"
+          data-lng="{{ map_centre.lng }}"
+        ></div>
+        <p
+          id="chat-pin-status"
+          class="uk-text-small uk-text-muted uk-margin-small"
+        >Tap the map to drop a pin.</p>
+        <div class="chat-buttons">
+          <button
+            id="chat-use-location"
+            class="uk-button uk-button-default"
+            type="button"
+          >
+            <span uk-icon="icon: location"></span> Use my location
+          </button>
+          <button
+            id="chat-pin-done"
+            class="uk-button uk-button-primary"
+            disabled
+            type="button"
+          >This is the spot</button>
+        </div>
+      </div>
+
+      <div id="chat-photo-step" class="chat-card" hidden>
+        <div id="chat-thumbs" class="chat-thumbs"></div>
+        <div class="chat-buttons">
+          <label class="uk-button uk-button-default chat-file">
+            <span uk-icon="icon: camera"></span> Add a photo
+            <input id="chat-photo-input" accept="image/*" type="file">
+          </label>
+          <button
+            id="chat-photo-done"
+            class="uk-button uk-button-primary"
+            type="button"
+          >Skip</button>
+        </div>
+        <p
+          id="chat-photo-error"
+          class="uk-text-danger uk-text-small uk-margin-small"
+          hidden
+        ></p>
+      </div>
+
+      <form
+        id="chat-summary"
+        class="chat-card uk-form-stacked"
+        action="{% url 'user_reports:chat_send' %}"
+        enctype="multipart/form-data"
+        hidden
+        method="post"
+      >
+        {% csrf_token %}
+        <h2 class="uk-h5 uk-margin-small-bottom">Is this right?</h2>
+        <div class="uk-margin-small">
+          <label class="uk-form-label" for="chat-issue-type">Problem</label>
+          <select id="chat-issue-type" class="uk-select" name="issue_type">
+            <option value="">Not sure</option>
+            {% for issue_type in issue_types %}<option value="{{ issue_type.pk }}">{{ issue_type.name }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="uk-margin-small">
+          <label class="uk-form-label" for="chat-description">Details</label>
+          <textarea id="chat-description" class="uk-textarea" name="description" rows="3"></textarea>
+        </div>
+        <div class="uk-margin-small">
+          <label class="uk-form-label" for="chat-location-text">Nearest address or landmark</label>
+          <input
+            id="chat-location-text"
+            class="uk-input"
+            maxlength="255"
+            name="location_text"
+          >
+        </div>
+        <p
+          id="chat-summary-place"
+          class="uk-text-small uk-text-muted uk-margin-small"
+        ></p>
+        <input id="chat-latitude" name="latitude" type="hidden">
+        <input id="chat-longitude" name="longitude" type="hidden">
+        <input
+          id="chat-location-source"
+          name="location_source"
+          type="hidden"
+          value="PIN"
+        >
+        <input
+          id="chat-photos"
+          accept="image/*"
+          hidden
+          multiple
+          name="photos"
+          type="file"
+        >
+
+        <h3 class="uk-h6 uk-margin-small-bottom">Your details (optional)</h3>
+        <div class="uk-grid-small uk-child-width-1-1 uk-child-width-1-3@s" uk-grid>
+          <div>
+            <label class="uk-form-label" for="chat-name">Name</label>
+            <input id="chat-name" class="uk-input" name="name">
+          </div>
+          <div>
+            <label class="uk-form-label" for="chat-email">Email</label>
+            <input id="chat-email" class="uk-input" name="email" type="email">
+          </div>
+          <div>
+            <label class="uk-form-label" for="chat-phone">Phone</label>
+            <input id="chat-phone" class="uk-input" name="phone" type="tel">
+          </div>
+        </div>
+        <label class="uk-text-small uk-display-block uk-margin-small">
+          <input class="uk-checkbox" name="wants_updates" type="checkbox">
+          Send me updates about this report
+        </label>
+        <p class="uk-text-small uk-text-muted uk-margin-small">Your contact details aren't shared with the assistant.</p>
+        <button class="uk-button uk-button-primary uk-width-1-1" type="submit">Send report</button>
+      </form>
+    </div>
+
+    <form id="chat-form" class="chat-input">
+      {% csrf_token %}
+      <p id="chat-status" class="chat-status" role="status"></p>
+      <div class="chat-input-row">
+        <label class="uk-hidden" for="chat-message">Your message</label>
+        <textarea
+          id="chat-message"
+          class="uk-textarea"
+          maxlength="{{ max_length }}"
+          name="message"
+          placeholder="Type here, or tap the microphone…"
+          rows="2"
+        ></textarea>
+        <button
+          id="chat-mic"
+          class="chat-mic"
+          aria-label="Speak instead of typing"
+          aria-pressed="false"
+          hidden
+          type="button"
+        >
+          <span uk-icon="icon: microphone"></span>
+        </button>
+        <button id="chat-send" class="uk-button uk-button-primary" type="submit">Send</button>
+      </div>
+      <p
+        id="chat-voice-note"
+        class="uk-text-small uk-text-muted uk-margin-remove"
+        hidden
+      >Your browser turns your voice into text.</p>
+    </form>
+  </div>
+{% endblock content %}
+
+{% block extra_js %}
+  <script crossorigin="" src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="{% static 'js/report-chat.js' %}"></script>
+{% endblock extra_js %}

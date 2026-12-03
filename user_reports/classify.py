@@ -177,8 +177,68 @@ def ask_hosted_api(
     return str(reply["choices"][0]["message"]["content"])
 
 
+def ask_for_json(
+    system: str,
+    conversation: Sequence[tuple[str, str]],
+    schema: dict[str, Any],
+    *,
+    name: str,
+    temperature: float = 0,
+    timeout: float | None = None,
+) -> dict[str, Any]:
+    """Send a conversation to the configured model and return its JSON answer.
+
+    ``conversation`` is (role, text) pairs, role being "user" or
+    "assistant". Raises ``OSError`` or ``ValueError`` if the model can't be
+    reached or doesn't answer in JSON.
+    """
+    messages = [{"role": "system", "content": system}] + [
+        {"role": role, "content": text} for role, text in conversation
+    ]
+    if settings.TRIAGE_AI == "api":
+        if not (settings.TRIAGE_API_URL and settings.TRIAGE_API_KEY):
+            raise ValueError("Set TRIAGE_API_URL and TRIAGE_API_KEY to use a model.")
+        reply = post_json(
+            f"{settings.TRIAGE_API_URL}/chat/completions",
+            {
+                "model": settings.TRIAGE_API_MODEL,
+                "temperature": temperature,
+                "response_format": {
+                    "type": "json_schema",
+                    "json_schema": {"name": name, "schema": schema},
+                },
+                "messages": messages,
+            },
+            headers={"Authorization": f"Bearer {settings.TRIAGE_API_KEY}"},
+            timeout=timeout,
+        )
+        content = str(reply["choices"][0]["message"]["content"])
+    elif settings.TRIAGE_AI == "ollama":
+        reply = post_json(
+            f"{settings.OLLAMA_URL}/api/chat",
+            {
+                "model": settings.OLLAMA_MODEL,
+                "stream": False,
+                "format": schema,
+                "options": {"temperature": temperature},
+                "messages": messages,
+            },
+            timeout=timeout,
+        )
+        content = str(reply["message"]["content"])
+    else:
+        raise ValueError("No AI model is set up (TRIAGE_AI is empty).")
+    answer = json.loads(content)
+    if not isinstance(answer, dict):
+        raise ValueError("The model's answer wasn't a JSON object.")
+    return answer
+
+
 def post_json(
-    url: str, payload: dict[str, Any], headers: dict[str, str] | None = None
+    url: str,
+    payload: dict[str, Any],
+    headers: dict[str, str] | None = None,
+    timeout: float | None = None,
 ) -> dict[str, Any]:
     """POST JSON and return the decoded JSON reply."""
     request = urllib.request.Request(  # noqa: S310 - URL comes from settings
@@ -188,7 +248,7 @@ def post_json(
         method="POST",
     )
     with urllib.request.urlopen(  # noqa: S310 - URL comes from settings
-        request, timeout=settings.TRIAGE_TIMEOUT
+        request, timeout=timeout or settings.TRIAGE_TIMEOUT
     ) as response:
         data: dict[str, Any] = json.load(response)
     return data

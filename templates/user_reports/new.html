@@ -20,6 +20,22 @@
       Potholes, broken street lights, fly-tipping and more. It takes about two minutes.
     </p>
 
+    {% if chat_enabled %}
+      <div
+        class="uk-card uk-card-default uk-card-body uk-card-small uk-margin chat-offer"
+      >
+        <span uk-icon="icon: comments; ratio: 1.4"></span>
+        <div class="uk-flex-1">
+          <b>Rather just describe it?</b>
+          <div class="uk-text-small uk-text-muted">Chat with us, by typing or speaking, and we'll fill in the form for you.</div>
+        </div>
+        <a
+          class="uk-button uk-button-default"
+          href="{% url 'user_reports:chat' %}"
+        >Chat with us</a>
+      </div>
+    {% endif %}
+
     {% if form.non_field_errors %}
       <div class="uk-alert-danger" uk-alert>
         {% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}
