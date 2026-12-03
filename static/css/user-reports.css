@@ -190,3 +190,127 @@
     max-width: none;
   }
 }
+
+/* ---------- Report journey (tracking page) ----------
+ * Each step is a box, joined to the next by a dotted path. Steps reached
+ * are in the theme colour; the latest one is raised; the rest are pale. */
+.journey {
+  --journey-primary: var(--theme-primary, #2563eb);
+  --journey-line: #cbd5e1;
+  --journey-muted: var(--theme-text-muted, #64748b);
+  --journey-tint: #eef3fe;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  list-style: none;
+  margin: 2rem 0;
+  padding: 0;
+}
+
+@supports (color: color-mix(in srgb, black, white)) {
+  .journey {
+    --journey-tint: color-mix(in srgb, var(--journey-primary) 8%, white);
+  }
+}
+
+.journey-step {
+  position: relative;
+  width: 100%;
+  max-width: 22rem;
+  padding: 1rem 1.25rem;
+  border: 2px dashed var(--journey-line);
+  border-radius: 0.75rem;
+  background: #fff;
+  text-align: center;
+}
+
+.journey-step + .journey-step {
+  margin-top: 3.5rem;
+}
+
+/* The dotted path up to the previous box. Coloured once travelled. */
+.journey-step + .journey-step::before {
+  content: "";
+  position: absolute;
+  top: calc(-3.5rem - 2px);
+  left: calc(50% - 2px);
+  height: 3.5rem;
+  border-left: 4px dotted var(--journey-line);
+}
+
+.journey-step.line-done + .journey-step::before {
+  border-left-color: var(--journey-primary);
+}
+
+.journey-step.is-done {
+  border: 2px solid var(--journey-primary);
+}
+
+.journey-step.is-current {
+  background: var(--journey-tint);
+  box-shadow: 0 8px 24px rgb(15 23 42 / 12%);
+}
+
+.journey-step.is-closed {
+  border-color: var(--journey-muted);
+}
+
+.journey-marker {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  margin-bottom: 0.35rem;
+  border: 2px solid var(--journey-line);
+  border-radius: 50%;
+  background: #fff;
+  color: var(--journey-muted);
+  font-weight: 700;
+}
+
+.is-done .journey-marker {
+  border-color: var(--journey-primary);
+  background: var(--journey-primary);
+  color: #fff;
+}
+
+.is-closed .journey-marker {
+  border-color: var(--journey-muted);
+  background: var(--journey-muted);
+}
+
+.journey-label {
+  font-size: 1.3rem;
+  font-weight: 700;
+  color: var(--theme-text, #0f172a);
+}
+
+.journey-step:not(.is-done) .journey-label {
+  color: var(--journey-muted);
+  font-weight: 600;
+}
+
+.journey-now {
+  display: inline-block;
+  margin-left: 0.4rem;
+  padding: 0.1rem 0.55rem;
+  border-radius: 999px;
+  background: var(--journey-primary);
+  color: #fff;
+  font-size: 0.75rem;
+  vertical-align: middle;
+}
+
+.journey-when {
+  color: var(--journey-muted);
+  font-size: 0.9rem;
+}
+
+.journey-note {
+  margin-top: 0.35rem;
+}
+
+.journey-step:not(.is-done) .journey-note {
+  color: var(--journey-muted);
+}

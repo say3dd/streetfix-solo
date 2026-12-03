@@ -5,7 +5,7 @@ from django.http import HttpRequest
 from django.utils.html import format_html
 from django.utils.safestring import SafeString
 
-from .models import UserReport, UserReportPhoto
+from .models import UpdateEmail, UserReport, UserReportPhoto
 
 
 class UserReportPhotoInline(admin.TabularInline):  # type: ignore[type-arg]
@@ -24,6 +24,20 @@ class UserReportPhotoInline(admin.TabularInline):  # type: ignore[type-arg]
 
     def has_add_permission(self, request: HttpRequest, obj: object = None) -> bool:
         """Photos only come from residents."""
+        return False
+
+
+class UpdateEmailInline(admin.TabularInline):  # type: ignore[type-arg]
+    """Show which update emails the resident has been sent."""
+
+    model = UpdateEmail
+    extra = 0
+    can_delete = False
+    fields = ("stage", "sent_to", "sent_at")
+    readonly_fields = fields
+
+    def has_add_permission(self, request: HttpRequest, obj: object = None) -> bool:
+        """Emails are only recorded when they are sent."""
         return False
 
 
@@ -58,7 +72,7 @@ class UserReportAdmin(admin.ModelAdmin):  # type: ignore[type-arg]
         "rejection_reason",
     )
     raw_id_fields = ("job",)
-    inlines = (UserReportPhotoInline,)
+    inlines = (UserReportPhotoInline, UpdateEmailInline)
 
     def has_add_permission(self, request: HttpRequest) -> bool:
         """Reports come in through the public form."""

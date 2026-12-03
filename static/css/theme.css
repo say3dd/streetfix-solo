@@ -225,33 +225,23 @@ a:focus,
   color: var(--theme-primary, #2563eb);
 }
 
-/* On phones the links sit on their own row under the brand, so they never
-   run into it. */
+/* On phones the links move into a menu button beside the brand (see
+   base.html), so the bar stays one row with tighter side padding. */
 @media (max-width: 639px) {
   nav.uk-navbar {
-    flex-wrap: wrap;
     padding-left: 16px;
     padding-right: 16px;
-  }
-
-  nav.uk-navbar .uk-navbar-left,
-  nav.uk-navbar .uk-navbar-right {
-    width: 100%;
-    margin-left: 0;
   }
 
   nav.uk-navbar .uk-logo {
     min-height: 56px;
   }
+}
 
-  nav.uk-navbar .uk-navbar-nav {
-    gap: 20px;
-  }
-
-  nav.uk-navbar .uk-navbar-nav > li > a {
-    min-height: 40px;
-    white-space: nowrap;
-  }
+/* The phone menu's links: big enough to read and tap easily. */
+nav.uk-navbar .uk-navbar-dropdown-nav > li > a {
+  padding: 10px 0;
+  font-size: 1.05rem;
 }
 
 .uk-button-primary,

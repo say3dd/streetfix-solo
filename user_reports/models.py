@@ -22,6 +22,11 @@ def new_reference() -> str:
     return f"SF-{code}"
 
 
+def new_tracking_token() -> str:
+    """Return the secret part of a report's tracking link."""
+    return secrets.token_urlsafe(24)
+
+
 class UserReport(models.Model):
     """A resident's report of a problem, as they sent it."""
 
@@ -57,6 +62,13 @@ class UserReport(models.Model):
 
     reference = models.CharField(
         max_length=12, unique=True, default=new_reference, editable=False
+    )
+    tracking_token = models.CharField(
+        max_length=64,
+        unique=True,
+        default=new_tracking_token,
+        editable=False,
+        help_text="The secret in the resident's tracking link.",
     )
     issue_type = models.ForeignKey(
         "employees.IssueType",
@@ -164,3 +176,37 @@ class UserReportPhoto(models.Model):
     def __str__(self) -> str:
         """Identify the report the photo belongs to."""
         return f"Photo for {self.user_report.reference}"
+
+
+class UpdateEmail(models.Model):
+    """An update email sent to a resident, so each step is only sent once."""
+
+    class Stage(models.TextChoices):
+        """The steps residents hear about."""
+
+        RECEIVED = "RECEIVED", "Received"
+        BOOKED = "BOOKED", "Booked in"
+        DONE = "DONE", "Done"
+        CLOSED = "CLOSED", "Closed without a fix"
+
+    user_report = models.ForeignKey(
+        UserReport,
+        on_delete=models.CASCADE,
+        related_name="update_emails",
+    )
+    stage = models.CharField(max_length=10, choices=Stage.choices)
+    sent_to = models.EmailField(max_length=254, blank=True)
+    sent_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("sent_at", "pk")
+        constraints = (
+            models.UniqueConstraint(
+                fields=("user_report", "stage"),
+                name="one_update_email_per_stage",
+            ),
+        )
+
+    def __str__(self) -> str:
+        """Say which step was sent for which report."""
+        return f"{self.get_stage_display()} email for {self.user_report.reference}"

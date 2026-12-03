@@ -1,0 +1,16 @@
+{% autoescape off %}{{ headline }}
+
+{{ detail }}
+
+Reference: {{ report.reference }}
+Problem: {{ issue_type }}{% if report.location_text %}
+Where: {{ report.location_text }}{% endif %}
+
+See how it's going:
+{{ track_url }}
+
+{% if first %}Not you, or don't want these emails? Stop them here:{% else %}Don't want these emails? Stop them here:{% endif %}
+{{ stop_url }}
+
+{{ site_name }}
+{% endautoescape %}
