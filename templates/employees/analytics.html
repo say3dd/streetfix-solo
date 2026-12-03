@@ -21,7 +21,7 @@
     {% for key, label in periods %}
       <a
         class="{% if key == period %}on{% endif %}"
-        href="?period={{ key }}"
+        href="{% querystring period=key start=None end=None %}"
         {% if key == period %}aria-current="page"{% endif %}
       >{{ label }}</a>
     {% endfor %}
@@ -29,6 +29,21 @@
 {% endblock actions %}
 
 {% block manager_content %}
+  <form class="card filters" aria-label="Filters" method="get">
+    {% if period %}<input name="period" type="hidden" value="{{ period }}">{% endif %}
+    {% for field in form %}
+      <div class="filter{% if field.errors %} has-error{% endif %}">
+        <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+        {{ field }}
+        {% for error in field.errors %}<small class="error">{{ error }}</small>{% endfor %}
+      </div>
+    {% endfor %}
+    <div class="filter-actions">
+      <button class="btn primary" type="submit">Apply</button>
+      {% if filtered %}<a class="btn ghost" href="?period={{ period|default:'90' }}">Clear</a>{% endif %}
+    </div>
+  </form>
+
   <section class="card">
     <div class="kpis">
       {% for tile in tiles %}

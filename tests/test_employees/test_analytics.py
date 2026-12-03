@@ -2,7 +2,7 @@
 
 import json
 from collections.abc import Callable
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 
 import pytest
@@ -15,18 +15,23 @@ from employees.analytics import (
     FIXED,
     NO_FAULT,
     OPEN,
+    Filters,
     analytics,
     buckets,
     change,
+    custom_buckets,
     describe,
     job_facts,
     window,
 )
+from employees.dispatch import assign_work
+from employees.forms import AnalyticsFilterForm
 from employees.job_models import (
     CancellationReason,
     Job,
     JobStatus,
     JobStatusChange,
+    Priority,
     VisitReport,
 )
 from employees.organisation_models import Employee
@@ -196,7 +201,7 @@ def test_analytics_compares_with_the_period_before(
     assert (received.value, received.change, received.good) == (
         "2",
         "↑ 100% on the period before",
-        True,
+        None,  # more reports is neither good nor bad news
     )
     assert figures["tiles"][1].value == "1.0 days"
     assert figures["tiles"][3].value == "2"
@@ -287,3 +292,90 @@ def test_officers_cannot_see_analytics(client: Client, officer: Employee) -> Non
     response = client.get(reverse("employees:analytics"))
 
     assert response.status_code == 403
+
+
+def test_custom_ranges_use_days_weeks_or_months() -> None:
+    """A fortnight is days, two months is weeks, a year is months."""
+    days, name = custom_buckets(date(2026, 11, 1), date(2026, 11, 14))
+    assert (len(days), name, days[0].label) == (14, "day", "1 Nov")
+
+    weeks, name = custom_buckets(date(2026, 9, 1), date(2026, 10, 31))
+    assert name == "week"
+    assert weeks[-1].end - weeks[-1].start < 7 * DAY  # the last week is cut short
+    assert all(a.end == b.start for a, b in zip(weeks, weeks[1:], strict=False))
+
+    months, name = custom_buckets(date(2025, 12, 15), date(2026, 11, 30))
+    assert name == "month"
+    assert [months[0].label, months[-1].label] == ["Dec 2025", "Nov 2026"]
+    assert months[0].start.day == 15  # the first month starts on the first day
+
+
+@pytest.mark.django_db
+def test_filters_narrow_jobs_and_reports(
+    make_job: Callable[..., Job], officer: Employee, manager: Employee
+) -> None:
+    """Type, priority and case officer each narrow the figures."""
+    pothole = backdate(make_job(), NOW - 3 * DAY)
+    drain = backdate(make_job("BLOCKED_DRAIN"), NOW - 3 * DAY)
+    drain.priority = Priority.objects.get(code="HIGH")
+    drain.save(update_fields=("priority",))
+    move(drain, "TRIAGED", NOW - 3 * DAY)
+    assign_work(drain, officer, case_officer=True, dispatcher=manager)
+    department = officer.department
+
+    def jobs(filters: Filters) -> list[Job]:
+        return [f.job for f in window(department, NOW - 30 * DAY, NOW, filters).jobs]
+
+    assert jobs(Filters(issue_type=pothole.issue_type)) == [pothole]
+    assert jobs(Filters(priority=drain.priority)) == [drain]
+    assert jobs(Filters(officer=officer)) == [drain]
+    reports = window(department, NOW - 30 * DAY, NOW, Filters(officer=officer)).reports
+    assert [r.job for r in reports] == [drain]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("start", "end", "field", "message"),
+    [
+        ("2026-10-10", "2026-10-01", "end", "on or after the start date"),
+        ("2026-10-01", "", "end", "Pick both dates, or neither."),
+        ("2020-01-01", "2026-10-01", "end", "three years or less"),
+        ("2099-01-01", "2099-02-01", "start", "isn't in the future"),
+    ],
+)
+def test_filter_form_checks_the_dates(
+    officer: Employee, start: str, end: str, field: str, message: str
+) -> None:
+    """Back-to-front, half-filled, very long and future ranges are refused."""
+    form = AnalyticsFilterForm(
+        {"start": start, "end": end}, department=officer.department
+    )
+
+    assert not form.is_valid()
+    assert message in " ".join(str(error) for error in form.errors[field])
+    assert form.dates() is None
+
+
+@pytest.mark.django_db
+def test_page_uses_the_chosen_dates_and_keeps_filters_on_presets(
+    manager_client: Client, make_job: Callable[..., Job]
+) -> None:
+    """Custom dates replace the preset; preset links keep the other filters."""
+    job = make_job()
+    url = reverse("employees:analytics")
+
+    response = manager_client.get(
+        url,
+        {
+            "start": "2026-11-01",
+            "end": "2026-11-14",
+            "issue_type": str(job.issue_type.pk),
+        },
+    )
+
+    assert response.context["period_label"] == "1 Nov 2026 to 14 Nov 2026"
+    assert response.context["bucket_name"] == "day"
+    assert response.context["period"] == ""
+    preset = f"?issue_type={job.issue_type.pk}&amp;period=30".encode()
+    assert preset in response.content
+    assert b">Clear</a>" in response.content
