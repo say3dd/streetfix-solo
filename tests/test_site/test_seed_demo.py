@@ -1,9 +1,14 @@
 """Tests for the demo seed command."""
 
+from datetime import timedelta
+from typing import Any
+
 import pytest
 from allauth.account.models import EmailAddress
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
+from django.db.models import QuerySet
+from django.utils import timezone
 
 from employees.field_work import my_work
 from employees.job_models import Job
@@ -11,6 +16,11 @@ from employees.organisation_models import Employee
 from user_reports.models import UserReport
 
 User = get_user_model()
+
+
+def recent(model: type[Job] | type[UserReport]) -> QuerySet[Any]:
+    """Return the live demo's rows, leaving out the year of history."""
+    return model.objects.filter(created_at__gte=timezone.now() - timedelta(days=1))
 
 
 @pytest.mark.django_db
@@ -23,7 +33,19 @@ def test_seed_creates_staff_and_jobs_with_verified_emails() -> None:
     assert my_work(Employee.objects.get(user__username="priya")).count() == 2
     assert Job.objects.filter(status__code="RESOLVED").count() == 1
     assert EmailAddress.objects.filter(verified=True).count() == 3
-    assert UserReport.objects.count() == 9
+    assert recent(UserReport).count() == 9
+
+
+@pytest.mark.django_db
+def test_seed_adds_a_year_of_finished_history() -> None:
+    """Past work for the analytics page is all finished and older than today."""
+    call_command("seed_demo", verbosity=0)
+
+    past = Job.objects.filter(created_at__lt=timezone.now() - timedelta(days=1))
+    assert past.count() > 100
+    assert not past.exclude(status__code__in=("CLOSED", "CANCELLED")).exists()
+    assert not past.filter(ended_at__isnull=True).exists()
+    assert UserReport.objects.filter(triage=UserReport.Triage.REJECTED).exists()
 
 
 @pytest.mark.django_db
@@ -52,5 +74,5 @@ def test_seeding_twice_adds_nothing_but_still_verifies_emails() -> None:
 
     call_command("seed_demo", verbosity=0)
 
-    assert Job.objects.count() == 7
+    assert recent(Job).count() == 7
     assert EmailAddress.objects.get(email="admin@streetfix.test").verified

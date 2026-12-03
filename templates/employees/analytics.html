@@ -1,0 +1,132 @@
+{% extends "employees/manager_base.html" %}
+
+{% load static %}
+
+{% block title %}Analytics{% endblock %}
+
+{% block extra_head %}
+  <link href="{% static 'css/analytics.css' %}" rel="stylesheet">
+{% endblock extra_head %}
+
+{% block heading %}
+  <h1>Analytics</h1>
+  <div class="meta">
+    <span class="muted">{{ period_label }}{% if compared %}, compared with the {{ period_span }} before{% endif %}</span>
+    <span class="chip">{{ department }}</span>
+  </div>
+{% endblock heading %}
+
+{% block actions %}
+  <nav class="seg" aria-label="Period">
+    {% for key, label in periods %}
+      <a
+        class="{% if key == period %}on{% endif %}"
+        href="?period={{ key }}"
+        {% if key == period %}aria-current="page"{% endif %}
+      >{{ label }}</a>
+    {% endfor %}
+  </nav>
+{% endblock actions %}
+
+{% block manager_content %}
+  <section class="card">
+    <div class="kpis">
+      {% for tile in tiles %}
+        <div>
+          <span>{{ tile.label }}</span>
+          <b>{{ tile.value }}</b>
+          {% if tile.change %}
+            <small
+              class="trend{% if tile.good is True %}
+                       good{% elif tile.good is False %}
+                       bad{% endif %}"
+            >{{ tile.change }}</small>
+          {% endif %}
+        </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-h">
+      <h2 class="grow">Reports per {{ bucket_name }}</h2>
+      <span class="hint">Select a bar for that {{ bucket_name }}'s breakdown</span>
+    </div>
+    <div class="card-b">
+      <div class="chart">
+        <canvas
+          id="volume-chart"
+          aria-label="Reports received per {{ bucket_name }}"
+          role="img"
+        >
+        </canvas>
+      </div>
+      <div id="volume-detail" class="drill" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <div class="grid g2">
+    <section class="card">
+      <div class="card-h">
+        <h2 class="grow">Response times by priority</h2>
+        <span class="hint">Median days</span>
+      </div>
+      <div class="card-b">
+        <div class="legend">
+          <span><i class="sw book"></i>To book in</span>
+          <span><i class="sw fix"></i>To fix</span>
+        </div>
+        <div class="chart">
+          <canvas
+            id="speed-chart"
+            aria-label="Median days to book in and to fix, by priority"
+            role="img"
+          >
+          </canvas>
+        </div>
+        <div id="speed-detail" class="drill" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-h">
+        <h2 class="grow">How the work ended</h2>
+        <span class="hint">Reports and jobs from this period</span>
+      </div>
+      <div class="card-b">
+        <div class="chart">
+          <canvas
+            id="outcomes-chart"
+            aria-label="How the period's work ended"
+            role="img"
+          >
+          </canvas>
+        </div>
+        <div id="outcomes-detail" class="drill" aria-live="polite"></div>
+      </div>
+    </section>
+  </div>
+
+  <section class="card">
+    <div class="card-h">
+      <h2 class="grow">Triage</h2>
+      <span class="hint">How this period's reports were sorted</span>
+    </div>
+    <div class="kpis k3">
+      {% for tile in triage %}
+        <div>
+          <span>{{ tile.label }}</span>
+          <b>{{ tile.value }}</b>
+          {% if tile.change %}<small class="trend">{{ tile.change }}</small>{% endif %}
+        </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  {{ charts|json_script:"analytics-data" }}
+{% endblock manager_content %}
+
+{% block extra_js %}
+  <script src="{% static 'chartjs/chart.umd.min.js' %}"></script>
+  <script src="{% static 'js/analytics.js' %}"></script>
+{% endblock extra_js %}
