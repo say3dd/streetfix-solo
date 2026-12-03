@@ -20,6 +20,7 @@ from django.views.generic import TemplateView
 from user_reports.triage import needs_review
 
 from . import approval, geo
+from .analytics import PERIODS, analytics
 from .dispatch import NOT_YET_TRIAGED, assign_work, dispatchable_work, remove_from_work
 from .forms import AssignWorkForm, RemoveFromWorkForm
 from .job_models import Job, JobAssignment
@@ -134,6 +135,29 @@ class EmployeeDashboardView(ManagerMixin, TemplateView):
             attention_total=sum(stage.count for stage in attention),
             workforce=rows,
             working=sum(1 for row in rows if row.working_on is not None),
+        )
+        return context
+
+
+class AnalyticsView(ManagerMixin, TemplateView):
+    """How the manager's department has been doing over a period.
+
+    Chart.js draws the charts from figures worked out here, so the page
+    shows the latest data each time it loads.
+    """
+
+    template_name = "employees/analytics.html"
+
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
+        """Gather the department's figures for the chosen period."""
+        context = super().get_context_data(**kwargs)
+        department = self.manager().department
+        figures = analytics(department, self.request.GET.get("period", ""))
+        context.update(figures)
+        context.update(
+            self.shell_context("analytics"),
+            department=department,
+            periods=[(key, label) for key, (label, _) in PERIODS.items()],
         )
         return context
 

@@ -1,0 +1,19 @@
+/* Analytics page: charts and the breakdown shown when a bar is selected. */
+.kpis small.trend{display:block;margin-top:6px;font-size:12px;color:var(--muted)}
+.kpis small.trend.good{color:var(--ok)}
+.kpis small.trend.bad{color:var(--danger)}
+.kpis.k3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.chart{position:relative;height:240px}
+.legend{display:flex;gap:16px;font-size:12px;color:var(--muted);margin-bottom:8px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend .sw{width:10px;height:10px;border-radius:2px;display:inline-block}
+.legend .sw.book{background:#0f6b63}.legend .sw.fix{background:#7fb8b1}
+.drill{border-top:1px solid var(--line);margin-top:16px;padding-top:14px;min-height:48px}
+.drill h3{margin:4px 0 10px}
+.drill .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:14px}
+.drill .stat{background:var(--surface-2);border:1px solid var(--line);border-radius:var(--radius-sm);padding:10px 12px}
+.drill .stat span{display:block;font-size:12px;color:var(--muted)}
+.drill .stat b{font-size:18px;font-weight:600;font-variant-numeric:tabular-nums}
+.drill .row-line{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid var(--line);font-size:13px}
+.drill .row-line:last-child{border-bottom:0}
+@media (max-width:900px){.kpis,.kpis.k3{grid-template-columns:repeat(2,minmax(0,1fr))}}

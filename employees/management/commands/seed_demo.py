@@ -15,7 +15,7 @@ from django.core.management import call_command
 from django.core.management.base import BaseCommand, CommandError, CommandParser
 from django.db import transaction
 
-from employees import field_work
+from employees import demo_history, field_work
 from employees.dispatch import assign_work
 from employees.job_models import (
     Job,
@@ -110,6 +110,7 @@ class Command(BaseCommand):
         else:
             self._seed(options["password"])
         apply_triage_rules()
+        self._history()
         call_command("triage_pending", stdout=self.stdout)
         verified = verify_all_emails()
         self.stdout.write(self.style.SUCCESS(f"Verified {verified} email addresses."))
@@ -269,6 +270,21 @@ class Command(BaseCommand):
                 f"Sign in with <name>@{EMAIL_DOMAIN}."
             )
         )
+
+    def _history(self) -> None:
+        """Add a year of finished work for the analytics page, once."""
+        manager = (
+            Employee.objects.filter(
+                user__user_permissions__codename="add_jobassignment",
+                department__issue_types__code__in=demo_history.TYPE_WEIGHTS,
+            )
+            .select_related("department")
+            .first()
+        )
+        if manager is None or demo_history.has_history():
+            return
+        jobs = demo_history.add_history(manager.department, manager)
+        self.stdout.write(f"Added {jobs} past jobs for the analytics page.")
 
     def _employee(
         self,
