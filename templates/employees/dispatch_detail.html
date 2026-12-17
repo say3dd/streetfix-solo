@@ -64,6 +64,69 @@
         </div>
       </section>
 
+      <section id="residents-reports" class="card">
+        <div class="card-h">
+          <h2 class="grow">Residents' reports</h2>
+          {% if residents_reports %}
+            <span class="chip{% if residents_reports|length > 1 %} info{% endif %}">{{ residents_reports|length }} report{{ residents_reports|length|pluralize }}</span>
+          {% endif %}
+        </div>
+        <div class="card-b">
+          <div class="timeline small">
+            {% for row in residents_reports %}
+              <div>
+                <b>{{ row.report.reference }}</b>
+                <span class="chip">{{ row.report.get_channel_display }}</span>
+                <span class="when">{{ row.report.created_at|date:"d M H:i" }} · {{ row.joined }}</span>
+                <div>{{ row.report.description|linebreaksbr }}</div>
+                {% if row.report.location_text %}<div class="muted">Near {{ row.report.location_text }}</div>{% endif %}
+                <div class="muted">
+                  {{ row.placed }}
+                  {% if row.report.classification_reason %}· “{{ row.report.classification_reason }}”{% endif %}
+                </div>
+                {% if row.report.photos.all %}
+                  <div class="report-photos">
+                    {% for photo in row.report.photos.all %}
+                      <a href="{{ photo.image_url }}" rel="noopener" target="_blank">
+                        <img
+                          alt="Resident's photo {{ forloop.counter }}"
+                          src="{{ photo.image_url }}"
+                        >
+                      </a>
+                    {% endfor %}
+                  </div>
+                {% endif %}
+              </div>
+            {% empty %}
+              <div class="muted">No resident reports. This job was added by staff.</div>
+            {% endfor %}
+          </div>
+        </div>
+      </section>
+
+      {% if nearby_jobs %}
+        <section id="nearby-jobs" class="card">
+          <div class="card-h">
+            <h2 class="grow">Similar jobs nearby</h2>
+            <span class="hint">Open {{ job.issue_type }} jobs within {{ nearby_radius }} m. Check they aren't the same problem.</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              {% for item in nearby_jobs %}
+                <tr>
+                  <td class="nowrap">
+                    <a href="{% url 'employees:dispatch_detail' item.job.pk %}"><b>#{{ item.job.pk }}</b></a> {% priority item.job.priority %}
+                  </td>
+                  <td class="nowrap">{{ item.metres }} m away</td>
+                  <td>{% status item.job %}</td>
+                  <td class="small muted nowrap">Reported {{ item.job.created_at|timesince }} ago</td>
+                </tr>
+              {% endfor %}
+            </table>
+          </div>
+        </section>
+      {% endif %}
+
       {% if report %}
         <section id="visit-report" class="card">
           <div class="card-h">
