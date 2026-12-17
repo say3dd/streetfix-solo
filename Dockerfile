@@ -1,26 +1,44 @@
 # syntax=docker/dockerfile:1
 
-# ---- Build: install locked dependencies and collect static files ----
-FROM python:3.14-slim AS build
+# Stages are ordered so each layer only rebuilds when its own inputs change:
+#   deps    the virtualenv: only when pyproject.toml or uv.lock change
+#   static  collectstatic: only when settings, app code or static/ change
+#   runtime code is copied last and on its own, so a code change only
+#           rebuilds that small layer, not the virtualenv underneath it.
+
+# ---- Base: Python and uv, shared by the dependency and dev stages ----
+FROM python:3.14-slim AS uv-base
 
 COPY --from=ghcr.io/astral-sh/uv:0.13.2 /uv /uvx /bin/
 
-ENV UV_COMPILE_BYTECODE=1 \
-    UV_LINK_MODE=copy \
-    UV_PYTHON_DOWNLOADS=0 \
-    UV_PROJECT_ENVIRONMENT=/app/.venv
+ENV UV_LINK_MODE=copy \
+    UV_PYTHON_DOWNLOADS=0
 
 WORKDIR /app
 
-# Dependencies first, so code changes don't reinstall them.
-COPY pyproject.toml uv.lock ./
+# ---- Dependencies: the production virtualenv ----
+# The lock files are bind-mounted rather than copied, so they don't add a
+# layer; the step still reruns whenever their contents change.
+FROM uv-base AS deps
+
+ENV UV_COMPILE_BYTECODE=1 \
+    UV_PROJECT_ENVIRONMENT=/app/.venv
+
 RUN --mount=type=cache,target=/root/.cache/uv \
+    --mount=type=bind,source=pyproject.toml,target=pyproject.toml \
+    --mount=type=bind,source=uv.lock,target=uv.lock \
     uv sync --frozen --no-dev --no-install-project
 
-COPY . .
+# ---- Static files: collected from settings, the apps and static/ ----
+# Only what collectstatic reads is copied, so editing templates, docs or
+# the entrypoint doesn't rerun it. A new Django app needs adding here.
+FROM deps AS static
 
-# Git on Windows can drop the executable bit, so set it here.
-RUN chmod +x /app/docker/entrypoint.sh
+COPY manage.py ./
+COPY config config
+COPY employees employees
+COPY user_reports user_reports
+COPY static static
 
 # collectstatic needs settings to load, not a real database or secret.
 RUN DJANGO_SETTINGS_MODULE=config.settings.production \
@@ -33,21 +51,16 @@ RUN DJANGO_SETTINGS_MODULE=config.settings.production \
 # ---- Dev: Django's live-reloading server, with the code mounted in ----
 # Used by the `dev` service in compose.yaml; never published. The virtualenv
 # lives outside /app so mounting the project folder doesn't hide it.
-FROM python:3.14-slim AS dev
+FROM uv-base AS dev
 
-COPY --from=ghcr.io/astral-sh/uv:0.13.2 /uv /uvx /bin/
-
-ENV UV_LINK_MODE=copy \
-    UV_PYTHON_DOWNLOADS=0 \
-    UV_PROJECT_ENVIRONMENT=/opt/venv \
+ENV UV_PROJECT_ENVIRONMENT=/opt/venv \
     PATH="/opt/venv/bin:$PATH" \
     PYTHONUNBUFFERED=1 \
     DJANGO_SETTINGS_MODULE=config.settings.development
 
-WORKDIR /app
-
-COPY pyproject.toml uv.lock ./
 RUN --mount=type=cache,target=/root/.cache/uv \
+    --mount=type=bind,source=pyproject.toml,target=pyproject.toml \
+    --mount=type=bind,source=uv.lock,target=uv.lock \
     uv sync --frozen --no-install-project
 
 EXPOSE 8000
@@ -68,11 +81,17 @@ ENV PATH="/app/.venv/bin:$PATH" \
     PORT=8000
 
 RUN groupadd --system --gid 1000 app \
-    && useradd --system --uid 1000 --gid app --home-dir /app app
+    && useradd --system --uid 1000 --gid app --home-dir /app app \
+    && install -d -o app -g app /app /app/media
 
 WORKDIR /app
-COPY --from=build --chown=app:app /app /app
-RUN mkdir -p /app/media && chown app:app /app /app/media
+
+# Least to most often changed.
+COPY --from=deps --chown=app:app /app/.venv /app/.venv
+COPY --from=static --chown=app:app /app/staticfiles /app/staticfiles
+COPY --chown=app:app . /app
+# Git on Windows can drop the executable bit, so set it here.
+COPY --chown=app:app --chmod=755 docker/entrypoint.sh /app/docker/entrypoint.sh
 
 USER app
 EXPOSE 8000

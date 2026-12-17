@@ -1,10 +1,12 @@
-# Keep the build context small and free of secrets.
+# Keep the build context small and free of secrets. Anything listed here
+# can change without invalidating the image's cached layers.
 .git
 .github
+.claude
 .venv
 .env
 .env.*
-!.env.example
+logins.txt
 **/__pycache__
 *.py[cod]
 .mypy_cache
@@ -16,7 +18,14 @@ media
 staticfiles
 db.sqlite3
 tests
+# Development and documentation files the image doesn't use.
 .pre-commit-config.yaml
+.editorconfig
+.gitattributes
+.gitignore
+.python-version
 compose.yaml
 Dockerfile
 .dockerignore
+README.md
+run.ps1
