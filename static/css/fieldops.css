@@ -70,7 +70,7 @@ main{min-width:0;display:flex;flex-direction:column}
 .card.flush .card-h{border-bottom:0}
 .card > table,.card .tbl{margin:0}
 .stack>*+*{margin-top:12px}
-.grid{display:grid;gap:20px}.g2{grid-template-columns:repeat(2,minmax(0,1fr))}.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.grid{display:grid;gap:20px}.grid:not(:last-child){margin-bottom:20px}.g2{grid-template-columns:repeat(2,minmax(0,1fr))}.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
 .g-main{grid-template-columns:minmax(0,2fr) minmax(300px,1fr);align-items:start}
 .g-side{grid-template-columns:minmax(0,1.6fr) minmax(320px,1fr);align-items:start}
 .grid > .card,.grid > .panel,.grid > div > .card:last-child{margin-bottom:0}
