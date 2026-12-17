@@ -70,7 +70,7 @@ main{min-width:0;display:flex;flex-direction:column}
 .card.flush .card-h{border-bottom:0}
 .card > table,.card .tbl{margin:0}
 .stack>*+*{margin-top:12px}
-.grid{display:grid;gap:20px}.g2{grid-template-columns:repeat(2,minmax(0,1fr))}.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.grid{display:grid;gap:20px}.grid:not(:last-child){margin-bottom:20px}.g2{grid-template-columns:repeat(2,minmax(0,1fr))}.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
 .g-main{grid-template-columns:minmax(0,2fr) minmax(300px,1fr);align-items:start}
 .g-side{grid-template-columns:minmax(0,1.6fr) minmax(320px,1fr);align-items:start}
 .grid > .card,.grid > .panel,.grid > div > .card:last-child{margin-bottom:0}
@@ -272,7 +272,15 @@ pre{white-space:pre-wrap;background:var(--surface-2);border:1px solid var(--line
 .action-group > summary:hover{background:var(--surface-2)}
 .action-group > .body{padding:2px 20px 18px}
 .action-group .desc{color:var(--muted);font-size:12px;font-weight:400}
-.filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:14px 20px}
+/* Filter bars (analytics, dispatch). */
+.filters{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px 16px;padding:14px 20px}
+.filter{display:flex;flex-direction:column;gap:4px;min-width:150px;flex:1 1 150px}
+.filter label{font-size:12px;font-weight:500;color:var(--muted)}
+.filter input,.filter select{font:inherit;font-size:13px;color:var(--ink);background:var(--surface);border:1px solid var(--line-2);border-radius:var(--radius-sm);padding:6px 10px;height:34px}
+.filter input:focus,.filter select:focus{outline:2px solid var(--accent-soft);border-color:var(--accent)}
+.filter.has-error input,.filter.has-error select{border-color:var(--danger)}
+.filter .error{color:var(--danger);font-size:12px}
+.filter-actions{display:flex;gap:8px;align-items:center}
 .filters .search{flex:1;min-width:240px;position:relative}
 .filters .search input{width:100%;padding-left:34px}
 .filters .search svg{position:absolute;left:11px;top:50%;transform:translateY(-50%);width:15px;height:15px;stroke:var(--faint);fill:none;stroke-width:2}

@@ -6,6 +6,7 @@
     <tr>
       <th>Job</th>
       <th>Issue type</th>
+      <th title="Residents' reports on this job">Reports</th>
       <th>Urgency</th>
       <th>Status</th>
       {% if show_officer %}<th>Case officer</th>{% endif %}
@@ -18,6 +19,18 @@
           <a href="{% url 'employees:dispatch_detail' item.pk %}"><b>#{{ item.pk }}</b></a> {% priority item.priority %}
         </td>
         <td>{{ item.issue_type }}</td>
+        <td class="nowrap">
+          {% if item.report_count > 1 %}
+            <span
+              class="chip info"
+              title="{{ item.report_count }} residents reported this"
+            >{{ item.report_count }} reports</span>
+          {% elif item.report_count == 1 %}
+            <span class="small muted">1 report</span>
+          {% else %}
+            <span class="small muted">Staff</span>
+          {% endif %}
+        </td>
         <td class="small">
           {% if item.urgency.code == "EMERGENCY" %}
             <b class="lvl-emergency">{{ item.urgency }}</b>

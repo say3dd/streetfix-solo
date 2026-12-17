@@ -6,6 +6,7 @@ dashboards, and related functionality.
 
 from typing import Any
 
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.mixins import PermissionRequiredMixin
 from django.contrib.auth.models import AnonymousUser, User
@@ -19,10 +20,21 @@ from django.views.generic import TemplateView
 
 from user_reports.triage import needs_review
 
-from . import approval, geo
+from . import approval, geo, job_reports
 from .analytics import DEFAULT_PERIOD, PERIODS, analytics, preset_days
-from .dispatch import NOT_YET_TRIAGED, assign_work, dispatchable_work, remove_from_work
-from .forms import AnalyticsFilterForm, AssignWorkForm, RemoveFromWorkForm
+from .dispatch import (
+    NOT_YET_TRIAGED,
+    assign_work,
+    dispatchable_work,
+    narrow_work,
+    remove_from_work,
+)
+from .forms import (
+    AnalyticsFilterForm,
+    AssignWorkForm,
+    DispatchFilterForm,
+    RemoveFromWorkForm,
+)
 from .job_models import Job, JobAssignment
 from .organisation_models import Employee
 from .overview import (
@@ -190,7 +202,10 @@ class DispatchListView(ManagerMixin, TemplateView):
         context = super().get_context_data(**kwargs)
         dispatcher = self.manager()
         stage = self.request.GET.get("stage", "")
-        jobs = dispatchable_work(dispatcher.department)
+        form = DispatchFilterForm(
+            self.request.GET or None, department=dispatcher.department
+        )
+        jobs = narrow_work(dispatchable_work(dispatcher.department), **form.narrowing())
         if stage in STAGE_FILTERS:
             jobs = jobs.filter(status__code__in=STAGE_FILTERS[stage])
         else:
@@ -209,6 +224,8 @@ class DispatchListView(ManagerMixin, TemplateView):
         context.update(
             self.shell_context("dispatch"),
             department=dispatcher.department,
+            filter_form=form,
+            filtered=form.is_filtered(),
             unassigned=[item for item in work if not item.has_case_officer],  # type: ignore[attr-defined]
             assigned=[item for item in work if item.has_case_officer],  # type: ignore[attr-defined]
             assigned_label=status_label("ASSIGNED"),
@@ -263,6 +280,9 @@ class DispatchDetailView(ManagerMixin, View):
                 "report": report,
                 "awaiting_approval": awaiting_approval,
                 "review_error": review_error,
+                "residents_reports": job_reports.residents_reports(job),
+                "nearby_jobs": job_reports.nearby_jobs(job),
+                "nearby_radius": settings.NEARBY_JOBS_RADIUS_METRES,
             },
         )
 

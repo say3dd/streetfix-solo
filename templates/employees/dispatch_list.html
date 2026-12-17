@@ -17,6 +17,25 @@
 {% endblock heading %}
 
 {% block manager_content %}
+  <form class="card filters" aria-label="Filter and sort jobs" method="get">
+    {% if stage %}<input name="stage" type="hidden" value="{{ stage }}">{% endif %}
+    {% for field in filter_form %}
+      <div class="filter">
+        <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+        {{ field }}
+      </div>
+    {% endfor %}
+    <div class="filter-actions">
+      <button class="btn primary" type="submit">Apply</button>
+      {% if filtered %}
+        <a
+          class="btn ghost"
+          href="{% url 'employees:dispatch' %}{% if stage %}?stage={{ stage }}{% endif %}"
+        >Clear</a>
+      {% endif %}
+    </div>
+  </form>
+
   {% if stage %}
     <section class="card">
       <div class="card-h">
@@ -47,7 +66,11 @@
 
       {% else %}
         <div class="empty">
-          <b>Every triaged job has a case officer</b>Nothing is waiting for dispatch.
+          {% if filtered %}
+            <b>No jobs match</b>Nothing waiting for a case officer matches these filters.
+          {% else %}
+            <b>Every triaged job has a case officer</b>Nothing is waiting for dispatch.
+          {% endif %}
         </div>
       {% endif %}
     </section>
@@ -62,7 +85,11 @@
 
       {% else %}
         <div class="empty">
-          <b>No assigned work yet</b>Jobs appear here once they have a case officer.
+          {% if filtered %}
+            <b>No jobs match</b>No assigned work matches these filters.
+          {% else %}
+            <b>No assigned work yet</b>Jobs appear here once they have a case officer.
+          {% endif %}
         </div>
       {% endif %}
     </section>

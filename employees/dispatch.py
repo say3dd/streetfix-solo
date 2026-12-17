@@ -6,15 +6,41 @@ other callers do not have to.
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from django.db.models import Case, Exists, IntegerField, OuterRef, QuerySet, When
+from django.db.models import (
+    Case,
+    Count,
+    Exists,
+    IntegerField,
+    OuterRef,
+    QuerySet,
+    When,
+)
 
-from .job_models import Job, JobAssignment, JobStatus
-from .organisation_models import Department, Employee
+from .job_models import Job, JobAssignment, JobStatus, Priority, Urgency
+from .organisation_models import Department, Employee, IssueType
 
 ENDED_STATUSES = ("CLOSED", "CANCELLED")
 NOT_YET_TRIAGED = ("SUBMITTED",)
 PRIORITY_RANK = {"CRITICAL": 0, "HIGH": 1, "NORMAL": 2, "LOW": 3}
 URGENCY_RANK = {"EMERGENCY": 0, "URGENT": 1, "SOON": 2, "ROUTINE": 3}
+# The statuses dispatch shows, in the order work moves through them.
+DISPATCH_STATUSES = (
+    "TRIAGED",
+    "ASSIGNED",
+    "IN_PROGRESS",
+    "AWAITING_INFORMATION",
+    "AWAITING_PARTS",
+    "ON_HOLD",
+    "RESOLVED",
+)
+MOST_PRESSING = ("priority_rank", "urgency_rank", "created_at")
+# Each way of sorting the dispatch list: its label and the fields to order by.
+SORTS: dict[str, tuple[str, tuple[str, ...]]] = {
+    "pressing": ("Most pressing", MOST_PRESSING),
+    "oldest": ("Waiting longest", ("created_at",)),
+    "newest": ("Newest first", ("-created_at",)),
+    "type": ("Problem type", ("issue_type__name", *MOST_PRESSING)),
+}
 
 
 def _rank(field: str, ranks: dict[str, int]) -> Case:
@@ -29,7 +55,8 @@ def _rank(field: str, ranks: dict[str, int]) -> Case:
 def dispatchable_work(department: Department) -> QuerySet[Job]:
     """Return a department's triaged, unfinished work, most pressing first.
 
-    Each item is annotated with ``has_case_officer``.
+    Each item is annotated with ``has_case_officer`` and ``report_count``,
+    the number of residents' reports on it.
     """
     open_case_officer = JobAssignment.objects.filter(
         job=OuterRef("pk"),
@@ -42,11 +69,34 @@ def dispatchable_work(department: Department) -> QuerySet[Job]:
         .select_related("issue_type", "priority", "urgency", "status")
         .annotate(
             has_case_officer=Exists(open_case_officer),
+            report_count=Count("user_reports"),
             priority_rank=_rank("priority__code", PRIORITY_RANK),
             urgency_rank=_rank("urgency__code", URGENCY_RANK),
         )
-        .order_by("priority_rank", "urgency_rank", "created_at")
+        .order_by(*MOST_PRESSING)
     )
+
+
+def narrow_work(
+    jobs: QuerySet[Job],
+    *,
+    issue_type: IssueType | None = None,
+    priority: Priority | None = None,
+    urgency: Urgency | None = None,
+    status: JobStatus | None = None,
+    sort: str = "pressing",
+) -> QuerySet[Job]:
+    """Keep only the work matching the filters given, in the order asked for."""
+    if issue_type is not None:
+        jobs = jobs.filter(issue_type=issue_type)
+    if priority is not None:
+        jobs = jobs.filter(priority=priority)
+    if urgency is not None:
+        jobs = jobs.filter(urgency=urgency)
+    if status is not None:
+        jobs = jobs.filter(status=status)
+    _, order = SORTS.get(sort, SORTS["pressing"])
+    return jobs.order_by(*order, "pk")
 
 
 def _status(code: str) -> JobStatus:
