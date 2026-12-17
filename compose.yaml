@@ -51,6 +51,12 @@ services:
       TRIAGE_API_MODEL: ${TRIAGE_API_MODEL:-}
       SITE_URL: ${SITE_URL:-http://localhost:8000}
       DEFAULT_FROM_EMAIL: ${DEFAULT_FROM_EMAIL:-}
+      # A real email service; without one, update emails fail and are logged.
+      EMAIL_HOST: ${EMAIL_HOST:-}
+      EMAIL_PORT: ${EMAIL_PORT:-}
+      EMAIL_USE_TLS: ${EMAIL_USE_TLS:-}
+      EMAIL_HOST_USER: ${EMAIL_HOST_USER:-}
+      EMAIL_HOST_PASSWORD: ${EMAIL_HOST_PASSWORD:-}
     volumes:
       - media:/app/media
     restart: unless-stopped
@@ -64,6 +70,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      mailpit:
+        condition: service_started
     ports:
       - "8000:8000"
     environment:
@@ -79,8 +87,25 @@ services:
       TRIAGE_API_MODEL: ${TRIAGE_API_MODEL:-}
       SITE_URL: ${SITE_URL:-http://localhost:8000}
       DEFAULT_FROM_EMAIL: ${DEFAULT_FROM_EMAIL:-}
+      # Emails go to Mailpit (http://localhost:8025) unless .env sets a real
+      # server with EMAIL_HOST and friends.
+      EMAIL_HOST: ${EMAIL_HOST:-mailpit}
+      EMAIL_PORT: ${EMAIL_PORT:-1025}
+      EMAIL_USE_TLS: ${EMAIL_USE_TLS:-}
+      EMAIL_HOST_USER: ${EMAIL_HOST_USER:-}
+      EMAIL_HOST_PASSWORD: ${EMAIL_HOST_PASSWORD:-}
     volumes:
       - .:/app
+
+  mailpit:
+    profiles: ["dev", "tools"]
+    # Catches every email the app sends and shows it at http://localhost:8025.
+    # Nothing is delivered for real, so testing never emails anyone.
+    image: axllent/mailpit:v1.27
+    ports:
+      - "${MAILPIT_PORT:-8025}:8025"
+      - "127.0.0.1:1025:1025"
+    restart: unless-stopped
 
   ollama:
     profiles: ["ai"]

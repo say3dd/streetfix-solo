@@ -59,10 +59,11 @@ You only need Docker Desktop. From this folder:
 .\run.ps1
 ```
 
-That starts PostgreSQL, pgAdmin and Django's development server in Docker, applies migrations and loads the demo data. Saving a file reloads the server.
+That starts PostgreSQL, pgAdmin, Mailpit and Django's development server in Docker, applies migrations and loads the demo data. Saving a file reloads the server.
 
 - The app: http://localhost:8000
 - The database in your browser (pgAdmin, already connected, no login): http://localhost:5050
+- Every email the app sends, such as residents' updates (Mailpit, nothing is really delivered): http://localhost:8025
 
 Other options:
 
@@ -110,6 +111,9 @@ The image runs `config.settings.production` with gunicorn as a non-root user, an
 | `ANTHROPIC_API_KEY`, `CLOUDINARY_URL` | No | AI photo check, and photo storage on Cloudinary. |
 | `SITE_URL` | No, default `http://localhost:8000` | The site's address, used in the links in residents' emails. |
 | `DEFAULT_FROM_EMAIL` | No, default `StreetFix <updates@streetfix.test>` | Who residents' update emails come from. |
+| `EMAIL_HOST` | No | An SMTP email service for residents' updates, such as Brevo, Mailjet, Resend or Gmail. Without one, update emails fail and are logged; reports and job updates still go through. |
+| `EMAIL_PORT` / `EMAIL_USE_TLS` | No, `587` / `true` | The service's SMTP port, and whether it uses TLS. |
+| `EMAIL_HOST_USER` / `EMAIL_HOST_PASSWORD` | With most services | The service's SMTP login. |
 
 ## Running it for development
 
@@ -150,7 +154,7 @@ Settings are split into `base`, `development`, `testing` and `production` under 
 
 1. **Intake, the rest.** An AI assistant fills in the same form for people who prefer to chat.
 2. **Analytics.** Trends in volumes, response times and outcomes.
-3. **Deployment.** Terraform for cloud hosting, monitoring, an email service for residents' updates (until then, production logs them as failed), and a daily run of `forget_old_contacts`. The Docker image and GitHub Actions are done.
+3. **Deployment.** Terraform for cloud hosting, monitoring, an email service account for residents' updates (the app can send through any SMTP service; see `EMAIL_HOST`), and a daily run of `forget_old_contacts`. The Docker image and GitHub Actions are done.
 
 ## Licence and origin
 

@@ -5,6 +5,8 @@ import os
 import dj_database_url
 from dotenv import load_dotenv
 
+from config.env import smtp_mailers
+
 from .base import *
 
 # Load local environment variables
@@ -29,7 +31,9 @@ DATABASES = {
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 
-MAILERS = {
+# Through Mailpit (http://localhost:8025) when compose.yaml runs it, or any
+# EMAIL_HOST in .env. Otherwise emails are printed in the server's output.
+MAILERS = smtp_mailers() or {
     "default": {
         "BACKEND": "django.core.mail.backends.console.EmailBackend",
     },
