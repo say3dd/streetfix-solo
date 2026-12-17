@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 700" preserveAspectRatio="xMidYMid slice">
+  <!-- A made-up street map behind the home page's headline. -->
+  <rect width="1600" height="700" fill="#eef3fe"/>
+  <!-- Parks and the river. -->
+  <path d="M1080 60h260l40 200-210 40z" fill="#dcefe3"/>
+  <path d="M120 470h230v170H140z" fill="#dcefe3"/>
+  <path d="M-20 600C220 560 380 640 600 600S980 520 1180 580 1460 680 1640 620v100H-20z" fill="#d6e4fb"/>
+  <!-- Main roads. -->
+  <g fill="none" stroke="#ffffff" stroke-linecap="round">
+    <g stroke-width="26">
+      <path d="M-20 210C300 190 620 240 900 220S1400 170 1640 200"/>
+      <path d="M520 -20C540 200 470 420 520 720"/>
+      <path d="M1220 -20C1180 240 1260 460 1230 720"/>
+    </g>
+    <!-- Side streets. -->
+    <g stroke-width="12">
+      <path d="M-20 90h560"/>
+      <path d="M-20 340C180 330 340 360 510 350"/>
+      <path d="M180 -20v220M340 -20c10 120 0 240 10 360"/>
+      <path d="M520 400C700 380 900 420 1230 390"/>
+      <path d="M720 -20c-20 120 10 200 0 240M920 220c20 100-10 170 0 260"/>
+      <path d="M1230 330h420M1400 200c-10 150 20 300 0 520"/>
+      <path d="M760 400c0 80 30 140 20 220"/>
+      <path d="M1040 220c0 60-20 120 0 180"/>
+    </g>
+    <!-- Lanes. -->
+    <g stroke-width="5">
+      <path d="M40 160h140M240 260h100M600 120h120M610 300h300M1000 110h220M1300 440h100M1300 560h300"/>
+      <path d="M440 -20v100M820 230v160M1100 400v180M1500 330v110"/>
+    </g>
+  </g>
+  <!-- Reported problems. -->
+  <g fill="#2563eb" fill-opacity=".55">
+    <path d="M520 140c-15 0-27 12-27 27 0 20 27 46 27 46s27-26 27-46c0-15-12-27-27-27z"/>
+    <path d="M1230 300c-15 0-27 12-27 27 0 20 27 46 27 46s27-26 27-46c0-15-12-27-27-27z"/>
+    <path d="M920 360c-12 0-22 10-22 22 0 16 22 37 22 37s22-21 22-37c0-12-10-22-22-22z"/>
+    <path d="M250 290c-12 0-22 10-22 22 0 16 22 37 22 37s22-21 22-37c0-12-10-22-22-22z"/>
+    <path d="M1460 110c-12 0-22 10-22 22 0 16 22 37 22 37s22-21 22-37c0-12-10-22-22-22z"/>
+  </g>
+  <g fill="#ffffff">
+    <circle cx="520" cy="167" r="9"/><circle cx="1230" cy="327" r="9"/>
+    <circle cx="920" cy="382" r="7"/><circle cx="250" cy="312" r="7"/><circle cx="1460" cy="132" r="7"/>
+  </g>
+</svg>

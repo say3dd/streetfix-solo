@@ -45,9 +45,31 @@
   box-shadow: 0 0 0 6px var(--landing-focus);
 }
 
-/* Headline, one sentence, one button. */
+/* Headline, one sentence, one button, on a full-width street map that
+   fades into the page so the words stay easy to read. */
+.landing.landing-band {
+  align-self: stretch;
+  max-width: none;
+  margin-inline: 0;
+  padding: clamp(56px, 9vw, 104px) 20px clamp(48px, 7vw, 80px);
+  background:
+    linear-gradient(
+      to bottom,
+      rgba(255, 255, 255, 0.35) 0%,
+      rgba(255, 255, 255, 0.7) 60%,
+      #ffffff 100%
+    ),
+    url("../img/street-map.svg") center / cover no-repeat;
+}
+
 .landing-hero {
-  padding: 32px 0 8px;
+  max-width: 960px;
+  margin-inline: auto;
+}
+
+/* The page below the banner needs less space above it. */
+.landing-band + main {
+  padding-top: 8px;
 }
 
 .landing-title {
@@ -97,7 +119,7 @@
 
 /* The only cards: one row of problem types. */
 .landing-types {
-  margin-top: 64px;
+  margin-top: 16px;
 }
 
 .landing-types-heading {
