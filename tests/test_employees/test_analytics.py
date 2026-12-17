@@ -22,6 +22,7 @@ from employees.analytics import (
     custom_buckets,
     describe,
     job_facts,
+    preset_days,
     window,
 )
 from employees.dispatch import assign_work
@@ -379,3 +380,48 @@ def test_page_uses_the_chosen_dates_and_keeps_filters_on_presets(
     preset = f"?issue_type={job.issue_type.pk}&amp;period=30".encode()
     assert preset in response.content
     assert b">Clear</a>" in response.content
+
+
+def test_preset_days_match_the_bars_and_stop_today() -> None:
+    """Weeks run back from today; the 12 months start on the 1st."""
+    assert preset_days("30", NOW) == (date(2026, 10, 30), date(2026, 12, 3))
+    assert preset_days("90", NOW) == (date(2026, 9, 4), date(2026, 12, 3))
+    assert preset_days("365", NOW) == (date(2026, 1, 1), date(2026, 12, 3))
+    assert preset_days("7", NOW) == preset_days("90", NOW)
+
+
+@pytest.mark.django_db
+def test_presets_fill_the_date_boxes(manager_client: Client) -> None:
+    """Picking a preset shows its dates, without counting as a filter."""
+    response = manager_client.get(reverse("employees:analytics"), {"period": "30"})
+
+    first, last = preset_days("30")
+    form = response.context["form"]
+    assert (form["start"].value(), form["end"].value()) == (
+        first.isoformat(),
+        last.isoformat(),
+    )
+    assert response.context["period"] == "30"
+    assert b">Clear</a>" not in response.content
+
+
+@pytest.mark.django_db
+def test_unchanged_preset_dates_keep_the_preset(
+    manager_client: Client, make_job: Callable[..., Job]
+) -> None:
+    """Applying a filter with the preset's dates still in the boxes keeps it."""
+    job = make_job()
+    first, last = preset_days("30")
+
+    response = manager_client.get(
+        reverse("employees:analytics"),
+        {
+            "period": "30",
+            "start": first.isoformat(),
+            "end": last.isoformat(),
+            "issue_type": str(job.issue_type.pk),
+        },
+    )
+
+    assert response.context["period"] == "30"
+    assert response.context["period_label"] == "Last 30 days"
