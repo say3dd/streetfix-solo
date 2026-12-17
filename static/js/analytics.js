@@ -9,6 +9,7 @@
   var SECOND = '#7fb8b1';
   var DIMMED = '#e2e5ea';
   var MUTED = '#6b7280';
+  var GRID = '#eef0f3';
 
   Chart.defaults.font.family = '"IBM Plex Sans", system-ui, sans-serif';
   Chart.defaults.color = MUTED;
@@ -47,16 +48,29 @@
     target.replaceChildren(el('p', 'muted small', text));
   }
 
-  // Options shared by every chart: no gridlines, no axis lines, no legend.
-  function options(extra) {
+  // The axis of numbers: a scale with faint gridlines and its unit named.
+  // Counts get whole numbers only; days can be fractions.
+  function valueAxis(unit, wholeNumbers) {
+    return {
+      beginAtZero: true,
+      grace: '10%',
+      border: { display: false },
+      grid: { color: GRID },
+      ticks: { precision: wholeNumbers ? 0 : undefined, maxTicksLimit: 6 },
+      title: { display: true, text: unit, font: { size: 12 } },
+    };
+  }
+
+  // The axis of categories: labels only, no gridlines.
+  var LABEL_AXIS = { grid: { display: false }, border: { display: false } };
+
+  // Options shared by every chart: a scale up the side, no legend.
+  function options(unit, wholeNumbers, extra) {
     var base = {
       responsive: true,
       maintainAspectRatio: false,
       plugins: { legend: { display: false }, tooltip: { displayColors: false } },
-      scales: {
-        x: { grid: { display: false }, border: { display: false } },
-        y: { display: false, beginAtZero: true, grace: '10%' },
-      },
+      scales: { x: LABEL_AXIS, y: valueAxis(unit, wholeNumbers) },
       onHover: function (event, active) {
         event.native.target.style.cursor = active.length ? 'pointer' : 'default';
       },
@@ -106,7 +120,7 @@
           maxBarThickness: 32,
         }],
       },
-      options: options({
+      options: options('Reports', true, {
         plugins: {
           legend: { display: false },
           tooltip: {
@@ -150,7 +164,7 @@
           { label: 'To fix', data: bars.map(function (b) { return b.fix_days; }), borderRadius: 4, maxBarThickness: 24 },
         ],
       },
-      options: options({
+      options: options('Days (median)', false, {
         plugins: {
           legend: { display: false },
           tooltip: {
@@ -190,12 +204,9 @@
           maxBarThickness: 24,
         }],
       },
-      options: options({
+      options: options('Jobs', true, {
         indexAxis: 'y',
-        scales: {
-          y: { grid: { display: false }, border: { display: false } },
-          x: { display: false, beginAtZero: true, grace: '10%' },
-        },
+        scales: { y: LABEL_AXIS, x: valueAxis('Jobs', true) },
       }),
     });
     selectable(chart, [ACCENT], detail, function (i) {
