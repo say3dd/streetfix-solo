@@ -135,6 +135,20 @@ def buckets(period: str, now: datetime | None = None) -> list[Bucket]:
     return result
 
 
+def preset_days(period: str, now: datetime | None = None) -> tuple[date, date]:
+    """Return the first and last day a preset period covers, up to today.
+
+    The page fills the From and To boxes with these, so the dates always
+    match what the charts show.
+    """
+    if period not in PERIODS:
+        period = DEFAULT_PERIOD
+    periods = buckets(period, now)
+    first = timezone.localtime(periods[0].start).date()
+    last = timezone.localtime(periods[-1].end - DAY).date()
+    return first, min(last, timezone.localdate(now))
+
+
 def custom_buckets(first: date, last: date) -> tuple[list[Bucket], str]:
     """Split the days from first to last (inclusive) into bars, oldest first.
 

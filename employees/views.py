@@ -21,7 +21,7 @@ from django.views.generic import TemplateView
 from user_reports.triage import needs_review
 
 from . import approval, geo, job_reports
-from .analytics import PERIODS, analytics
+from .analytics import DEFAULT_PERIOD, PERIODS, analytics, preset_days
 from .dispatch import (
     NOT_YET_TRIAGED,
     assign_work,
@@ -164,23 +164,30 @@ class AnalyticsView(ManagerMixin, TemplateView):
         """Gather the department's figures for the chosen period."""
         context = super().get_context_data(**kwargs)
         department = self.manager().department
-        form = AnalyticsFilterForm(self.request.GET or None, department=department)
-        figures = analytics(
-            department,
-            self.request.GET.get("period", ""),
-            dates=form.dates(),
-            filters=form.filters(),
-        )
+        query = self.request.GET
+        form = AnalyticsFilterForm(query or None, department=department)
+        period = query.get("period", "")
+        if period not in PERIODS:
+            period = DEFAULT_PERIOD
+        preset = preset_days(period)
+        dates = form.dates()
+        # The boxes start filled with the preset's dates; sent back unchanged
+        # (say, when picking a problem type), the preset still applies.
+        if dates == preset:
+            dates = None
+        figures = analytics(department, period, dates=dates, filters=form.filters())
+        if dates is None:
+            shown = query.copy()
+            shown["start"], shown["end"] = (day.isoformat() for day in preset)
+            form = AnalyticsFilterForm(shown, department=department)
         context.update(figures)
         context.update(
             self.shell_context("analytics"),
             department=department,
             periods=[(key, label) for key, (label, _) in PERIODS.items()],
             form=form,
-            filtered=any(
-                self.request.GET.get(name)
-                for name in ("start", "end", "issue_type", "priority", "officer")
-            ),
+            filtered=dates is not None
+            or any(query.get(name) for name in ("issue_type", "priority", "officer")),
         )
         return context
 
