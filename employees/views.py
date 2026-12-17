@@ -22,8 +22,19 @@ from user_reports.triage import needs_review
 
 from . import approval, geo, job_reports
 from .analytics import PERIODS, analytics
-from .dispatch import NOT_YET_TRIAGED, assign_work, dispatchable_work, remove_from_work
-from .forms import AnalyticsFilterForm, AssignWorkForm, RemoveFromWorkForm
+from .dispatch import (
+    NOT_YET_TRIAGED,
+    assign_work,
+    dispatchable_work,
+    narrow_work,
+    remove_from_work,
+)
+from .forms import (
+    AnalyticsFilterForm,
+    AssignWorkForm,
+    DispatchFilterForm,
+    RemoveFromWorkForm,
+)
 from .job_models import Job, JobAssignment
 from .organisation_models import Employee
 from .overview import (
@@ -184,7 +195,10 @@ class DispatchListView(ManagerMixin, TemplateView):
         context = super().get_context_data(**kwargs)
         dispatcher = self.manager()
         stage = self.request.GET.get("stage", "")
-        jobs = dispatchable_work(dispatcher.department)
+        form = DispatchFilterForm(
+            self.request.GET or None, department=dispatcher.department
+        )
+        jobs = narrow_work(dispatchable_work(dispatcher.department), **form.narrowing())
         if stage in STAGE_FILTERS:
             jobs = jobs.filter(status__code__in=STAGE_FILTERS[stage])
         else:
@@ -203,6 +217,8 @@ class DispatchListView(ManagerMixin, TemplateView):
         context.update(
             self.shell_context("dispatch"),
             department=dispatcher.department,
+            filter_form=form,
+            filtered=form.is_filtered(),
             unassigned=[item for item in work if not item.has_case_officer],  # type: ignore[attr-defined]
             assigned=[item for item in work if item.has_case_officer],  # type: ignore[attr-defined]
             assigned_label=status_label("ASSIGNED"),
