@@ -9,7 +9,7 @@ import os
 
 import dj_database_url
 
-from config.env import env_bool, env_list
+from config.env import env_bool, env_list, smtp_mailers
 
 from .base import *
 
@@ -70,4 +70,6 @@ LOGGING = {
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 
-MAILERS: dict[str, str] = {}
+# Any SMTP email service, set with EMAIL_HOST and friends. Without one,
+# sends fail and are logged; the report or job update still goes through.
+MAILERS = smtp_mailers()
