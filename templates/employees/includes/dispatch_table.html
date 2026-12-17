@@ -5,6 +5,7 @@
   <table>
     <tr>
       <th>Job</th>
+      <th>Priority</th>
       <th>Issue type</th>
       <th title="Residents' reports on this job">Reports</th>
       <th>Urgency</th>
@@ -16,8 +17,9 @@
     {% for item in items %}
       <tr>
         <td class="nowrap">
-          <a href="{% url 'employees:dispatch_detail' item.pk %}"><b>#{{ item.pk }}</b></a> {% priority item.priority %}
+          <a href="{% url 'employees:dispatch_detail' item.pk %}"><b>#{{ item.pk }}</b></a>
         </td>
+        <td class="nowrap">{% priority item.priority %}</td>
         <td>{{ item.issue_type }}</td>
         <td class="nowrap">
           {% if item.report_count > 1 %}
