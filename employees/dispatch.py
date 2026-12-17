@@ -6,7 +6,15 @@ other callers do not have to.
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from django.db.models import Case, Exists, IntegerField, OuterRef, QuerySet, When
+from django.db.models import (
+    Case,
+    Count,
+    Exists,
+    IntegerField,
+    OuterRef,
+    QuerySet,
+    When,
+)
 
 from .job_models import Job, JobAssignment, JobStatus
 from .organisation_models import Department, Employee
@@ -29,7 +37,8 @@ def _rank(field: str, ranks: dict[str, int]) -> Case:
 def dispatchable_work(department: Department) -> QuerySet[Job]:
     """Return a department's triaged, unfinished work, most pressing first.
 
-    Each item is annotated with ``has_case_officer``.
+    Each item is annotated with ``has_case_officer`` and ``report_count``,
+    the number of residents' reports on it.
     """
     open_case_officer = JobAssignment.objects.filter(
         job=OuterRef("pk"),
@@ -42,6 +51,7 @@ def dispatchable_work(department: Department) -> QuerySet[Job]:
         .select_related("issue_type", "priority", "urgency", "status")
         .annotate(
             has_case_officer=Exists(open_case_officer),
+            report_count=Count("user_reports"),
             priority_rank=_rank("priority__code", PRIORITY_RANK),
             urgency_rank=_rank("urgency__code", URGENCY_RANK),
         )

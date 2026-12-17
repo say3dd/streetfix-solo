@@ -132,6 +132,10 @@ CHAT_MESSAGES_PER_HOUR = 60
 DUPLICATE_RADIUS_METRES = 50
 # A job's priority goes up one level when this many reports are on it.
 PRIORITY_BUMP_REPORTS = 3
+# The job page lists other open jobs of the same type within this distance,
+# which may be the same problem reported from a little further away.
+NEARBY_JOBS_RADIUS_METRES = 300
+NEARBY_JOBS_SHOWN = 5
 
 
 # Updates for residents
