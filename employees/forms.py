@@ -1,5 +1,6 @@
 """Forms for the employees application."""
 
+from collections.abc import Sequence
 from datetime import date
 from typing import Any
 
@@ -7,7 +8,8 @@ from django import forms
 from django.utils import timezone
 
 from .analytics import PRIORITY_ORDER, Filters
-from .job_models import Job, Priority
+from .dispatch import DISPATCH_STATUSES, SORTS, URGENCY_RANK
+from .job_models import Job, JobStatus, Priority, Urgency
 from .organisation_models import Department, Employee, IssueType
 
 
@@ -187,4 +189,70 @@ class AnalyticsFilterForm(forms.Form):
         data = self.cleaned_data
         return Filters(
             data.get("issue_type"), data.get("priority"), data.get("officer")
+        )
+
+
+def ordered_choices(
+    options: Any, order: Sequence[str], empty: str
+) -> list[tuple[Any, str]]:
+    """Return an "all" choice, then the options in a fixed order of codes."""
+    rank = {code: index for index, code in enumerate(order)}
+    ordered = sorted(options, key=lambda o: rank.get(o.code, len(rank)))
+    return [("", empty)] + [(option.pk, option.label) for option in ordered]
+
+
+class DispatchFilterForm(forms.Form):
+    """Narrow and sort the dispatch list. Every field is optional."""
+
+    issue_type = forms.ModelChoiceField(
+        label="Problem type", queryset=IssueType.objects.none(), required=False
+    )
+    priority = forms.ModelChoiceField(queryset=Priority.objects.all(), required=False)
+    urgency = forms.ModelChoiceField(queryset=Urgency.objects.all(), required=False)
+    status = forms.ModelChoiceField(
+        queryset=JobStatus.objects.filter(code__in=DISPATCH_STATUSES), required=False
+    )
+    sort = forms.ChoiceField(
+        label="Sort by",
+        choices=[(key, label) for key, (label, _) in SORTS.items()],
+        required=False,
+    )
+
+    def __init__(self, *args: Any, department: Department, **kwargs: Any) -> None:
+        """Offer the department's problem types, and options in a sensible order."""
+        super().__init__(*args, **kwargs)
+        fields = self.fields
+        types = IssueType.objects.filter(department=department).order_by("name")
+        fields["issue_type"].queryset = types  # type: ignore[attr-defined]
+        fields["issue_type"].choices = [("", "All problem types")] + [  # type: ignore[attr-defined]
+            (t.pk, t.name) for t in types
+        ]
+        for name, order, empty in (
+            ("priority", PRIORITY_ORDER, "All priorities"),
+            ("urgency", tuple(URGENCY_RANK), "All urgencies"),
+            ("status", DISPATCH_STATUSES, "All statuses"),
+        ):
+            field = fields[name]
+            field.choices = ordered_choices(  # type: ignore[attr-defined]
+                field.queryset,  # type: ignore[attr-defined]
+                order,
+                empty,
+            )
+
+    def narrowing(self) -> dict[str, Any]:
+        """Return the filters and sort chosen, ready for ``narrow_work``."""
+        data = self.cleaned_data if self.is_valid() else {}
+        return {
+            "issue_type": data.get("issue_type"),
+            "priority": data.get("priority"),
+            "urgency": data.get("urgency"),
+            "status": data.get("status"),
+            "sort": data.get("sort") or "pressing",
+        }
+
+    def is_filtered(self) -> bool:
+        """Say whether anything other than the default list was asked for."""
+        chosen = self.narrowing()
+        return chosen["sort"] != "pressing" or any(
+            chosen[name] for name in ("issue_type", "priority", "urgency", "status")
         )
