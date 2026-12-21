@@ -2,13 +2,14 @@
 
 from collections.abc import Callable
 from typing import Any
+from uuid import UUID, uuid4
 
 from django.conf import settings
 from django.contrib import messages
 from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import UploadedFile
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.http import HttpRequest, HttpResponse, HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -117,18 +118,46 @@ def submit_report(
     show_errors: Callable[[HttpRequest, UserReportForm], HttpResponse],
     channel: str = UserReport.Channel.FORM,
 ) -> HttpResponse:
-    """Save a sent report and its photos, triage it, and show the reference."""
+    """Save a sent report and its photos, triage it, and show the reference.
+
+    A form sent again (a double click, say) shows the report it already
+    made instead of making another.
+    """
+    earlier = already_sent(request)
+    if earlier is not None:
+        return show_reference(request, earlier)
     if not form.is_valid():
         return show_errors(request, form)
     photos = [read_upload(image) for image in form.cleaned_data["photos"]]
     form.instance.channel = channel
+    form.instance.submission_id = form.cleaned_data["submission_id"]
     try:
         report = save_report(form)
     except ValidationError as error:
         form.add_error("photos", error)
         return show_errors(request, form)
+    except IntegrityError:
+        # The same form, sent twice at the same moment: the other copy won.
+        earlier = already_sent(request)
+        if earlier is None:
+            raise
+        return show_reference(request, earlier)
     # After saving, so a slow or missing AI model never loses a report.
     triage_report(report, photos)
+    return show_reference(request, report)
+
+
+def already_sent(request: HttpRequest) -> UserReport | None:
+    """Return the report this same form already made, if it was sent before."""
+    try:
+        submission_id = UUID(str(request.POST.get("submission_id", "")))
+    except ValueError:
+        return None
+    return UserReport.objects.filter(submission_id=submission_id).first()
+
+
+def show_reference(request: HttpRequest, report: UserReport) -> HttpResponse:
+    """Send the resident to the page with their report's reference."""
     request.session[LAST_REFERENCE_KEY] = report.reference
     return redirect("user_reports:thanks")
 
@@ -148,6 +177,7 @@ class ChatView(View):
             "issue_types": IssueType.objects.order_by("name"),
             "map_centre": settings.FIELD_DEPOT,
             "max_length": MAX_MESSAGE_LENGTH,
+            "submission_id": uuid4(),
         }
         return render(request, "user_reports/chat.html", context)
 

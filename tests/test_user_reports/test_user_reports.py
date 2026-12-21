@@ -1,6 +1,7 @@
 """Tests for residents reporting problems."""
 
 import io
+import uuid
 from collections.abc import Callable
 from typing import Any
 
@@ -13,6 +14,7 @@ from PIL import Image
 
 from employees.job_models import Job
 from employees.organisation_models import Department, Employee, IssueType
+from user_reports import views
 from user_reports.models import REFERENCE_ALPHABET, UserReport, new_reference
 
 
@@ -252,3 +254,69 @@ def test_officers_see_the_first_report_on_their_job(
 
     assert "First: pothole by the bus stop" in content
     assert "Second: still there" not in content
+
+
+@pytest.mark.django_db
+def test_the_form_has_a_new_one_time_id_each_time(client: Client) -> None:
+    """Each fresh form carries its own hidden ID."""
+    first = client.get(reverse("user_reports:new")).context["form"]
+    second = client.get(reverse("user_reports:new")).context["form"]
+
+    assert first["submission_id"].value() != second["submission_id"].value()
+
+
+def test_sending_the_same_form_twice_makes_one_report(
+    client: Client, valid_data: dict[str, Any]
+) -> None:
+    """A double click shows the first report again instead of making another."""
+    valid_data["submission_id"] = str(uuid.uuid4())
+
+    first = client.post(reverse("user_reports:new"), valid_data)
+    second = client.post(reverse("user_reports:new"), valid_data)
+
+    assert first["Location"] == second["Location"] == reverse("user_reports:thanks")
+    report = UserReport.objects.get()
+    assert str(report.submission_id) == valid_data["submission_id"]
+    assert client.session[views.LAST_REFERENCE_KEY] == report.reference
+
+
+def test_a_new_form_makes_a_new_report(
+    client: Client, valid_data: dict[str, Any]
+) -> None:
+    """Two forms, two reports, even with the same words."""
+    for _ in range(2):
+        valid_data["submission_id"] = str(uuid.uuid4())
+        client.post(reverse("user_reports:new"), valid_data)
+
+    assert UserReport.objects.count() == 2
+
+
+def test_a_form_without_an_id_still_sends(
+    client: Client, valid_data: dict[str, Any]
+) -> None:
+    """A page loaded before this change has no ID; it still makes a report."""
+    client.post(reverse("user_reports:new"), valid_data)
+
+    assert UserReport.objects.get().submission_id is None
+
+
+def test_two_sends_at_the_same_moment_make_one_report(
+    client: Client, valid_data: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """If both copies get past the first check, the database stops the second."""
+    valid_data["submission_id"] = str(uuid.uuid4())
+    client.post(reverse("user_reports:new"), valid_data)
+    first = UserReport.objects.get()
+    # The second copy's first look happens before the first copy is saved.
+    looks = iter([None])
+    real_already_sent = views.already_sent
+    monkeypatch.setattr(
+        views,
+        "already_sent",
+        lambda request: next(looks, real_already_sent(request)),
+    )
+
+    response = client.post(reverse("user_reports:new"), valid_data)
+
+    assert response["Location"] == reverse("user_reports:thanks")
+    assert UserReport.objects.get() == first

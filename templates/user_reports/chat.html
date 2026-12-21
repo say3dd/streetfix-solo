@@ -95,11 +95,13 @@
         id="chat-summary"
         class="chat-card uk-form-stacked"
         action="{% url 'user_reports:chat_send' %}"
+        data-send-once
         enctype="multipart/form-data"
         hidden
         method="post"
       >
         {% csrf_token %}
+        <input name="submission_id" type="hidden" value="{{ submission_id }}">
         <h2 class="uk-h5 uk-margin-small-bottom">Is this right?</h2>
         <div class="uk-margin-small">
           <label class="uk-form-label" for="chat-issue-type">Problem</label>
@@ -203,4 +205,5 @@
 {% block extra_js %}
   <script crossorigin="" src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="{% static 'js/report-chat.js' %}"></script>
+  <script src="{% static 'js/send-once.js' %}"></script>
 {% endblock extra_js %}
