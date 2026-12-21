@@ -114,6 +114,26 @@
         {{ form.longitude }}
         {{ form.location_source }}
         {{ form.submission_id }}
+        {{ form.same_as }}
+        {% for error in form.same_as.errors %}<div class="uk-text-danger uk-text-small">{{ error }}</div>{% endfor %}
+        {# Filled in by report-nearby.js once there's a pin. #}
+        <section
+          id="nearby-reports"
+          class="nearby-reports"
+          aria-labelledby="nearby-heading"
+          data-url="{% url 'user_reports:nearby' %}"
+          hidden
+        >
+          <h3 id="nearby-heading" class="nearby-heading">Already reported near your pin</h3>
+          <p class="uk-text-small uk-text-muted uk-margin-remove">Is yours one of these? Pick it to skip the description. If not, just carry on.</p>
+          <ul id="nearby-list" class="nearby-list">
+          </ul>
+          <p
+            id="nearby-status"
+            class="uk-text-small uk-margin-remove"
+            role="status"
+          ></p>
+        </section>
         <div class="uk-margin">
           <label
             class="uk-form-label"
@@ -192,5 +212,6 @@
 {% block extra_js %}
   <script crossorigin="" src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="{% static 'js/report-form.js' %}"></script>
+  <script src="{% static 'js/report-nearby.js' %}"></script>
   <script src="{% static 'js/send-once.js' %}"></script>
 {% endblock extra_js %}

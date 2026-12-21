@@ -59,6 +59,7 @@ class UserReport(models.Model):
         AI = "AI", "AI model"
         KEYWORDS = "KEYWORDS", "Keyword rules"
         STAFF = "STAFF", "Staff"
+        RESIDENT = "RESIDENT", "Resident, who picked the job"
 
     reference = models.CharField(
         max_length=12, unique=True, default=new_reference, editable=False

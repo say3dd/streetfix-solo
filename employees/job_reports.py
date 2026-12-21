@@ -15,6 +15,7 @@ from user_reports.models import UserReport
 from user_reports.triage import DEGREES_PER_METRE, OPEN_JOB_EXCLUDED, metres_between
 
 from .job_models import Job
+from .organisation_models import IssueType
 
 
 @dataclass(frozen=True)
@@ -42,6 +43,8 @@ def how_placed(report: UserReport) -> str:
     if source == UserReport.Classifier.STAFF:
         reviewer = report.reviewed_by.name if report.reviewed_by else "a manager"
         return f"Placed by {reviewer} from Needs a look"
+    if source == UserReport.Classifier.RESIDENT:
+        return "Resident said it's the same problem"
     if source == UserReport.Classifier.AI and thought is not None:
         if said == thought.name:
             sure = "" if report.classification_confident else " (unsure)"
@@ -87,32 +90,36 @@ def nearby_jobs(job: Job) -> list[NearbyJob]:
     These were too far apart to be joined automatically, but may still be
     the same problem reported from a slightly different spot.
     """
+    found = open_jobs_near(job.latitude, job.longitude, job.issue_type)
+    return [item for item in found if item.job != job][: settings.NEARBY_JOBS_SHOWN]
+
+
+def open_jobs_near(
+    latitude: Decimal, longitude: Decimal, issue_type: IssueType | None
+) -> list[NearbyJob]:
+    """Return open jobs around a point, closest first; of any type if none is given."""
     radius = settings.NEARBY_JOBS_RADIUS_METRES
     lat_margin = Decimal(str(radius * DEGREES_PER_METRE))
-    lng_margin = lat_margin / Decimal(
-        str(max(math.cos(math.radians(job.latitude)), 0.01))
-    )
+    lng_margin = lat_margin / Decimal(str(max(math.cos(math.radians(latitude)), 0.01)))
     candidates = (
         Job.objects.filter(
-            issue_type=job.issue_type,
-            latitude__range=(job.latitude - lat_margin, job.latitude + lat_margin),
-            longitude__range=(job.longitude - lng_margin, job.longitude + lng_margin),
+            latitude__range=(latitude - lat_margin, latitude + lat_margin),
+            longitude__range=(longitude - lng_margin, longitude + lng_margin),
         )
-        .exclude(pk=job.pk)
         .exclude(status__code__in=OPEN_JOB_EXCLUDED)
-        .select_related("status", "priority")
+        .select_related("status", "priority", "issue_type")
     )
+    if issue_type is not None:
+        candidates = candidates.filter(issue_type=issue_type)
     found = [
         NearbyJob(
-            job=other,
+            job=job,
             metres=round(
-                metres_between(
-                    job.latitude, job.longitude, other.latitude, other.longitude
-                )
+                metres_between(latitude, longitude, job.latitude, job.longitude)
             ),
         )
-        for other in candidates
+        for job in candidates
     ]
     return sorted(
         (item for item in found if item.metres <= radius), key=lambda i: i.metres
-    )[: settings.NEARBY_JOBS_SHOWN]
+    )
