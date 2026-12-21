@@ -8,8 +8,8 @@
   <link href="{% static 'css/user-reports.css' %}" rel="stylesheet">
 {% endblock extra_head %}
 
-{% block content %}
-  <div class="landing">
+{% block hero %}
+  <div class="landing landing-band">
     <section class="landing-hero">
       <h1 class="landing-title">Report a problem near you</h1>
       <p class="landing-lead">Potholes, broken street lights, fly-tipping and more.</p>
@@ -22,6 +22,11 @@
         <span>Get a reference number</span>
       </p>
     </section>
+  </div>
+{% endblock hero %}
+
+{% block content %}
+  <div class="landing">
 
     {% if issue_types %}
       <section class="landing-types" aria-labelledby="types-heading">
