@@ -44,6 +44,7 @@
 
     <form
       class="uk-form-stacked"
+      data-send-once
       enctype="multipart/form-data"
       method="post"
       novalidate
@@ -112,6 +113,7 @@
         {{ form.latitude }}
         {{ form.longitude }}
         {{ form.location_source }}
+        {{ form.submission_id }}
         <div class="uk-margin">
           <label
             class="uk-form-label"
@@ -190,4 +192,5 @@
 {% block extra_js %}
   <script crossorigin="" src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="{% static 'js/report-form.js' %}"></script>
+  <script src="{% static 'js/send-once.js' %}"></script>
 {% endblock extra_js %}

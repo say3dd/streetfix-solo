@@ -70,6 +70,14 @@ class UserReport(models.Model):
         editable=False,
         help_text="The secret in the resident's tracking link.",
     )
+    submission_id = models.UUIDField(
+        null=True,
+        blank=True,
+        unique=True,
+        editable=False,
+        help_text="The one-time ID of the form that sent it, so sending the "
+        "same form twice makes one report, not two.",
+    )
     issue_type = models.ForeignKey(
         "employees.IssueType",
         on_delete=models.PROTECT,

@@ -254,6 +254,29 @@ def test_summary_saves_a_chat_report_and_clears_the_chat(
     assert "resident@example.com" not in json.dumps(model.calls)
 
 
+def test_sending_the_summary_twice_makes_one_report(
+    client: Client, model: FakeModel, pothole: IssueType
+) -> None:
+    """The chat's summary carries a one-time ID like the form."""
+    page = client.get(reverse("user_reports:chat"))
+    submission_id = str(page.context["submission_id"])
+    assert f'value="{submission_id}"' in page.content.decode()
+    data = {
+        "issue_type": pothole.pk,
+        "description": "Large pothole outside the Co-op on Mill Lane.",
+        "latitude": "52.4800",
+        "longitude": "-1.9000",
+        "location_source": "PIN",
+        "submission_id": submission_id,
+    }
+
+    for _ in range(2):
+        response = client.post(reverse("user_reports:chat_send"), data)
+        assert response["Location"] == reverse("user_reports:thanks")
+
+    assert UserReport.objects.count() == 1
+
+
 def test_summary_with_problems_goes_to_the_form(
     client: Client, model: FakeModel, pothole: IssueType
 ) -> None:

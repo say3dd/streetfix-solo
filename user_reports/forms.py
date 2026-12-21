@@ -1,5 +1,6 @@
 """The public form residents use to report a problem."""
 
+import uuid
 from datetime import timedelta
 from typing import Any
 
@@ -49,6 +50,13 @@ class MultiplePhotoField(forms.ImageField):
 
 class UserReportForm(forms.ModelForm):  # type: ignore[type-arg]
     """What, where, photos, and how to reach the resident."""
+
+    # A new ID each time the form is shown, so sending it twice (a double
+    # click, a slow connection, the back button) is spotted and makes one
+    # report. Optional, so an old page without it still sends.
+    submission_id = forms.UUIDField(
+        required=False, initial=uuid.uuid4, widget=forms.HiddenInput()
+    )
 
     issue_type = forms.ModelChoiceField(
         queryset=IssueType.objects.order_by("name"),
