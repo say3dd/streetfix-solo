@@ -5,10 +5,13 @@ from datetime import datetime, timedelta
 from typing import Any
 
 from django.db.models import Count, Exists, OuterRef, Q, QuerySet
+from django.urls import reverse
 from django.utils import timezone
 
+from .dispatch import dispatchable_work
 from .job_models import Job, JobAssignment, JobStatus, Priority, Urgency
 from .organisation_models import Department, Employee
+from .templatetags.fieldops import DEFAULT_COLOUR, PRIORITY_COLOURS
 
 WAITING_TOO_LONG = timedelta(days=7)
 PAUSED = ("AWAITING_INFORMATION", "AWAITING_PARTS", "ON_HOLD")
@@ -249,3 +252,32 @@ def workforce(department: Department) -> list[WorkforceRow]:
         )
         for employee in employees
     ]
+
+
+def job_pins(department: Department) -> list[dict[str, Any]]:
+    """Return the department's unfinished jobs as pins for the overview's map.
+
+    Jobs waiting for approval are left out: the work on the street is done.
+    The most pressing come last, so they're drawn on top.
+    """
+    jobs = dispatchable_work(department).exclude(status__code="RESOLVED")
+    return [
+        {
+            "lat": float(job.latitude),
+            "lng": float(job.longitude),
+            "name": f"#{job.pk} {job.issue_type.name}",
+            "type": job.issue_type.name,
+            "url": reverse("employees:dispatch_detail", args=[job.pk]),
+            "priority": job.priority.label,
+            "colour": PRIORITY_COLOURS.get(job.priority.code, DEFAULT_COLOUR),
+            "status": job.status.label,
+            "reports": job.report_count,  # type: ignore[attr-defined]
+            "unassigned": not job.has_case_officer,  # type: ignore[attr-defined]
+        }
+        for job in reversed(list(jobs))
+    ]
+
+
+def priority_key(pins: list[dict[str, Any]]) -> dict[str, str]:
+    """Return the colour of each priority on the map, most pressing first."""
+    return {pin["priority"]: pin["colour"] for pin in reversed(pins)}

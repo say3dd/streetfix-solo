@@ -1,9 +1,19 @@
 {# djlint:off H021 #}
 {% extends "employees/manager_base.html" %}
 
-{% load fieldops %}
+{% load fieldops static %}
 
 {% block title %}Overview{% endblock %}
+
+{% block extra_head %}
+  {% if pins %}
+    <link
+      crossorigin=""
+      href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      rel="stylesheet"
+    >
+  {% endif %}
+{% endblock extra_head %}
 
 {% block heading %}
   <h1>Operations overview</h1>
@@ -60,6 +70,46 @@
         {% endif %}
       {% endfor %}
     </div>
+  </section>
+
+  <section class="card">
+    <div class="card-h">
+      <h2 class="grow">Open jobs map</h2>
+      <span
+        id="job-map-count"
+        class="hint"
+        role="status"
+      >{{ pins|length }} open job{{ pins|length|pluralize }} · {{ unassigned_pins }} without a case officer</span>
+      {% if pins %}
+        <select id="job-map-officer" aria-label="Filter the map by case officer">
+          <option value="">All open jobs</option>
+          <option value="needed">Needs a case officer</option>
+          <option value="assigned">Has a case officer</option>
+        </select>
+        <select id="job-map-type" aria-label="Filter the map by problem type">
+          <option value="">All problem types</option>
+          {% for type in pin_types %}<option value="{{ type }}">{{ type }}</option>{% endfor %}
+        </select>
+      {% endif %}
+    </div>
+    {% if pins %}
+      <div
+        id="job-map"
+        class="job-map"
+        aria-label="Map of open jobs"
+        role="region"
+      ></div>
+      <div class="map-key">
+        {% for label, colour in priority_key.items %}
+          <span><i class="job-pin unassigned" style="--c:{{ colour }}"></i>{{ label }}</span>
+        {% endfor %}
+        <span class="grow"></span>
+        <span><i class="job-pin unassigned"></i>Needs a case officer</span>
+        <span><i class="job-pin"></i>Has one</span>
+      </div>
+    {% else %}
+      <p class="empty">No open jobs to show.</p>
+    {% endif %}
   </section>
 
   <div class="grid g-main">
@@ -157,3 +207,11 @@
     </section>
   </div>
 {% endblock manager_content %}
+
+{% block extra_js %}
+  {% if pins %}
+    {{ pins|json_script:"job-pins" }}
+    <script crossorigin="" src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="{% static 'js/job-map.js' %}"></script>
+  {% endif %}
+{% endblock extra_js %}

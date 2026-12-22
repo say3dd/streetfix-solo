@@ -40,8 +40,10 @@ from .organisation_models import Employee
 from .overview import (
     STAGE_FILTERS,
     job_flow,
+    job_pins,
     needs_attention,
     needs_case_officer_count,
+    priority_key,
     status_label,
     urgent_heading,
     urgent_unassigned,
@@ -137,8 +139,13 @@ class EmployeeDashboardView(ManagerMixin, TemplateView):
         department = self.manager().department
         attention = needs_attention(department)
         rows = workforce(department)
+        pins = job_pins(department)
         context.update(
             self.shell_context("overview"),
+            pins=pins,
+            priority_key=priority_key(pins),
+            pin_types=sorted({pin["type"] for pin in pins}),
+            unassigned_pins=sum(1 for pin in pins if pin["unassigned"]),
             department=department,
             urgent=urgent_unassigned(department),
             urgent_heading=urgent_heading(),
