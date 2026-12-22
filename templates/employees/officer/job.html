@@ -37,7 +37,7 @@
       <span>On site</span><b>{{ on_site_minutes }} min</b><small>estimate</small>
     </div>
     <div>
-      <span>Urgency</span><b>{{ job.urgency.label }}</b>
+      <span>Reported</span><b>{{ job.created_at|date:"j M" }}</b>
     </div>
     <div>
       <span>Your role</span><b>

@@ -31,12 +31,6 @@ class Priority(WorkOption):
     guidance = models.TextField()
 
 
-class Urgency(WorkOption):
-    """Time sensitivity of an issue."""
-
-    guidance = models.TextField()
-
-
 class JobStatus(WorkOption):
     """A stage in the job's operational lifecycle."""
 
@@ -65,11 +59,6 @@ class Job(models.Model):
     )
     priority = models.ForeignKey(
         Priority,
-        on_delete=models.PROTECT,
-        related_name="jobs",
-    )
-    urgency = models.ForeignKey(
-        Urgency,
         on_delete=models.PROTECT,
         related_name="jobs",
     )

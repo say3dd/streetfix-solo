@@ -36,9 +36,6 @@
             {% if not support_count %}<b class="muted">None</b>{% endif %}
           </div>
           <div>
-            <span class="label">Urgency</span><b>{{ job.urgency }}</b>
-          </div>
-          <div>
             <span class="label">Reported</span><b>{{ job.created_at|date:"d M H:i" }}</b>
             <div class="small muted">{{ job.created_at|timesince }} ago</div>
           </div>

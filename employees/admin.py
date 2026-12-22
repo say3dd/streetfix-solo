@@ -18,7 +18,6 @@ from .job_models import (
     JobStatus,
     JobStatusChange,
     Priority,
-    Urgency,
     VisitPhoto,
     VisitReport,
 )
@@ -42,7 +41,6 @@ class IssueTypeAdmin(admin.ModelAdmin):
         "code",
         "department",
         "default_priority",
-        "default_urgency",
         "keywords",
     )
     list_filter = ("department",)
@@ -105,13 +103,6 @@ class PriorityAdmin(FixedOptionAdmin):
     readonly_fields: ClassVar[tuple[str, ...]] = ("code", "guidance")
 
 
-@admin.register(Urgency)
-class UrgencyAdmin(FixedOptionAdmin):
-    """Admin configuration for urgency labels."""
-
-    readonly_fields: ClassVar[tuple[str, ...]] = ("code", "guidance")
-
-
 @admin.register(JobStatus)
 @admin.register(CancellationReason)
 class WorkOptionAdmin(FixedOptionAdmin):
@@ -122,8 +113,8 @@ class WorkOptionAdmin(FixedOptionAdmin):
 class JobAdmin(admin.ModelAdmin):
     """Admin configuration that records status changes in history."""
 
-    list_display = ("id", "issue_type", "priority", "urgency", "status", "created_at")
-    list_filter = ("status", "priority", "urgency", "issue_type__department")
+    list_display = ("id", "issue_type", "priority", "status", "created_at")
+    list_filter = ("status", "priority", "issue_type__department")
     search_fields = ("issue_type__name", "issue_type__code")
     readonly_fields = ("created_at", "ended_at")
 

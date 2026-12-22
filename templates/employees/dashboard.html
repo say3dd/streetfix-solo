@@ -40,7 +40,7 @@
         {% for item in urgent %}
           <div class="item">
             <div class="grow">
-              <b class="lvl-emergency">{{ item.priority }} · {{ item.urgency }}</b>
+              <b class="lvl-emergency">{{ item.priority }}</b>
               <span class="muted small">reported {{ item.created_at|timesince }} ago</span>
               <div class="small">#{{ item.pk }} — {{ item.issue_type }}</div>
             </div>

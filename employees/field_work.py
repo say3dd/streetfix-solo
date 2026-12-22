@@ -12,7 +12,7 @@ from django.db import transaction
 from django.db.models import QuerySet
 from django.utils import timezone
 
-from .dispatch import PRIORITY_RANK, URGENCY_RANK, _rank, _status
+from .dispatch import PRIORITY_RANK, _rank, _status
 from .job_models import Job, JobComment, VisitPhoto, VisitReport
 from .organisation_models import Employee
 from .photo_storage import store_photo
@@ -40,12 +40,11 @@ def my_work(employee: Employee) -> QuerySet[Job]:
             assignments__unassigned_at__isnull=True,
             status__code__in=ACTIVE_STATUSES,
         )
-        .select_related("issue_type", "priority", "urgency", "status")
+        .select_related("issue_type", "priority", "status")
         .annotate(
             priority_rank=_rank("priority__code", PRIORITY_RANK),
-            urgency_rank=_rank("urgency__code", URGENCY_RANK),
         )
-        .order_by("priority_rank", "urgency_rank", "created_at")
+        .order_by("priority_rank", "created_at")
         .distinct()
     )
 

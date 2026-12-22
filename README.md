@@ -25,11 +25,11 @@ Every report is triaged the moment it's sent, with nobody involved:
 
 1. **Check the problem type.** An AI model reads the description and photos and picks one of the council's problem types, or none, and says whether it's sure. It never sees the resident's name or contact details, and its answer is limited to the list of types. Residents can also pick "Not sure".
 2. **Settle the type.** If the check is sure, its type is used, which sends the report to that type's department. If it agrees with the resident, the resident's type is used. If it's unsure, the report goes to the manager's **Needs a look** list. With the AI off or unreachable, the resident's choice is kept, and "Not sure" reports are placed by keyword rules when exactly one type matches.
-3. **Find the job.** A report joins an open job of the same type within 50 m. Otherwise it starts a new job, already triaged and ready for dispatch, with the type's default priority and urgency. When a third resident reports the same job, its priority goes up one level.
+3. **Find the job.** A report joins an open job of the same type within 50 m. Otherwise it starts a new job, already triaged and ready for dispatch, with the type's default priority. When a third resident reports the same job, its priority goes up one level.
 
 The model can be Google Gemini (free tier, nothing to install), another hosted model with an OpenAI-style API such as Hugging Face or Groq, or a local model run by [Ollama](https://ollama.com). To use Gemini, get a key at [Google AI Studio](https://aistudio.google.com/apikey) and add `TRIAGE_AI=api` and `TRIAGE_API_KEY=<your key>` to `.env`. On Gemini's free tier, Google may use what's sent to improve its models.
 
-Each report keeps what the resident said, what the check said and why, and what triage did. Problem types' keywords and default priority and urgency are set in the admin.
+Each report keeps what the resident said, what the check said and why, and what triage did. Problem types' keywords and default priority are set in the admin.
 
 **Manager pages** (`/employees/`)
 

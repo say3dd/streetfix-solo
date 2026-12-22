@@ -8,8 +8,8 @@ from django import forms
 from django.utils import timezone
 
 from .analytics import PRIORITY_ORDER, Filters
-from .dispatch import DISPATCH_STATUSES, SORTS, URGENCY_RANK
-from .job_models import Job, JobStatus, Priority, Urgency
+from .dispatch import DISPATCH_STATUSES, SORTS
+from .job_models import Job, JobStatus, Priority
 from .organisation_models import Department, Employee, IssueType
 
 
@@ -208,7 +208,6 @@ class DispatchFilterForm(forms.Form):
         label="Problem type", queryset=IssueType.objects.none(), required=False
     )
     priority = forms.ModelChoiceField(queryset=Priority.objects.all(), required=False)
-    urgency = forms.ModelChoiceField(queryset=Urgency.objects.all(), required=False)
     status = forms.ModelChoiceField(
         queryset=JobStatus.objects.filter(code__in=DISPATCH_STATUSES), required=False
     )
@@ -229,7 +228,6 @@ class DispatchFilterForm(forms.Form):
         ]
         for name, order, empty in (
             ("priority", PRIORITY_ORDER, "All priorities"),
-            ("urgency", tuple(URGENCY_RANK), "All urgencies"),
             ("status", DISPATCH_STATUSES, "All statuses"),
         ):
             field = fields[name]
@@ -245,7 +243,6 @@ class DispatchFilterForm(forms.Form):
         return {
             "issue_type": data.get("issue_type"),
             "priority": data.get("priority"),
-            "urgency": data.get("urgency"),
             "status": data.get("status"),
             "sort": data.get("sort") or "pressing",
         }
@@ -254,5 +251,5 @@ class DispatchFilterForm(forms.Form):
         """Say whether anything other than the default list was asked for."""
         chosen = self.narrowing()
         return chosen["sort"] != "pressing" or any(
-            chosen[name] for name in ("issue_type", "priority", "urgency", "status")
+            chosen[name] for name in ("issue_type", "priority", "status")
         )

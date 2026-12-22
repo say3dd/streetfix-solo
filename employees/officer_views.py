@@ -45,7 +45,7 @@ class OfficerMixin(LoginRequiredMixin):
         """Return a job the employee is currently on."""
         return get_object_or_404(
             Job.objects.select_related(
-                "issue_type__department", "priority", "urgency", "status"
+                "issue_type__department", "priority", "status"
             ).distinct(),
             pk=pk,
             assignments__employee=self.employee(),

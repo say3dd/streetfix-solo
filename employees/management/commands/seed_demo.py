@@ -21,7 +21,6 @@ from employees.job_models import (
     Job,
     JobStatus,
     Priority,
-    Urgency,
     VisitReport,
 )
 from employees.organisation_models import Department, Employee, IssueType
@@ -40,21 +39,19 @@ ISSUE_TYPES = (
     ("DAMAGED_SIGN", "Damaged sign"),
 )
 
-# Automatic triage rules for each type: starting priority, urgency, keywords.
+# Automatic triage rules for each type: starting priority, keywords.
 TRIAGE_RULES = {
-    "POTHOLE": ("NORMAL", "SOON", "pothole, crater, hole in the road"),
+    "POTHOLE": ("NORMAL", "pothole, crater, hole in the road"),
     "STREETLIGHT": (
         "NORMAL",
-        "SOON",
         "street light, streetlight, lamp post, light out, flickering",
     ),
     "FLY_TIPPING": (
         "NORMAL",
-        "ROUTINE",
         "fly-tipping, fly tipping, dumped, mattress, rubbish, sofa, fridge",
     ),
-    "BLOCKED_DRAIN": ("HIGH", "URGENT", "drain, gully, flooding, water pooling"),
-    "DAMAGED_SIGN": ("NORMAL", "SOON", "sign, signpost, road sign"),
+    "BLOCKED_DRAIN": ("HIGH", "drain, gully, flooding, water pooling"),
+    "DAMAGED_SIGN": ("NORMAL", "sign, signpost, road sign"),
 }
 
 
@@ -62,13 +59,10 @@ def apply_triage_rules() -> int:
     """Give the demo issue types their triage rules, where none are set yet."""
     count = 0
     for issue_type in IssueType.objects.filter(code__in=TRIAGE_RULES, keywords=""):
-        priority, urgency, keywords = TRIAGE_RULES[issue_type.code]
+        priority, keywords = TRIAGE_RULES[issue_type.code]
         issue_type.default_priority = Priority.objects.get(code=priority)
-        issue_type.default_urgency = Urgency.objects.get(code=urgency)
         issue_type.keywords = keywords
-        issue_type.save(
-            update_fields=("default_priority", "default_urgency", "keywords")
-        )
+        issue_type.save(update_fields=("default_priority", "keywords"))
         count += 1
     return count
 
@@ -136,7 +130,6 @@ class Command(BaseCommand):
             description: str,
             *,
             priority: str = "NORMAL",
-            urgency: str = "ROUTINE",
             triage: bool = True,
         ) -> Job:
             item = Job.objects.create(
@@ -144,7 +137,6 @@ class Command(BaseCommand):
                 latitude=Decimal(lat),
                 longitude=Decimal(lng),
                 priority=Priority.objects.get(code=priority),
-                urgency=Urgency.objects.get(code=urgency),
                 status=JobStatus.objects.get(code="SUBMITTED"),
             )
             UserReport.objects.create(
@@ -180,7 +172,6 @@ class Command(BaseCommand):
             "-1.8932",
             "Street light flickering on and off all night outside number 14.",
             priority="HIGH",
-            urgency="URGENT",
         )
         # Priya's jobs for today, one with Tom as support.
         pothole = job(
@@ -189,7 +180,6 @@ class Command(BaseCommand):
             "-1.9110",
             "Large pothole in the left lane, about a foot across.",
             priority="HIGH",
-            urgency="SOON",
         )
         assign_work(pothole, priya, case_officer=True, dispatcher=manager)
         assign_work(pothole, tom, case_officer=False, dispatcher=manager)
@@ -207,7 +197,6 @@ class Command(BaseCommand):
             "52.4868",
             "-1.9001",
             "Drain blocked with leaves, water pooling across the pavement.",
-            urgency="SOON",
         )
         assign_work(drain, tom, case_officer=True, dispatcher=manager)
         report = field_work.arrive(drain, tom)

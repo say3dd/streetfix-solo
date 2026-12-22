@@ -8,7 +8,7 @@ from django.test import Client
 from django.urls import reverse
 from django.utils import timezone
 
-from employees.job_models import Job, JobStatus, Priority, Urgency
+from employees.job_models import Job, JobStatus, Priority
 from employees.organisation_models import Employee
 
 
@@ -18,19 +18,18 @@ def jobs(make_job: Callable[..., Job]) -> dict[str, Job]:
     triaged = JobStatus.objects.get(code="TRIAGED")
     now = timezone.now()
 
-    def make(name: str, code: str, priority: str, urgency: str, days: int) -> Job:
+    def make(name: str, code: str, priority: str, days: int) -> Job:
         job = make_job(code)
         job.priority = Priority.objects.get(code=priority)
-        job.urgency = Urgency.objects.get(code=urgency)
         job.save()
         job.transition_to(triaged)
         Job.objects.filter(pk=job.pk).update(created_at=now - timedelta(days=days))
         return job
 
     return {
-        "old_pothole": make("old_pothole", "POTHOLE", "NORMAL", "ROUTINE", 9),
-        "urgent_light": make("urgent_light", "STREET_LIGHT", "HIGH", "URGENT", 2),
-        "new_pothole": make("new_pothole", "POTHOLE", "LOW", "SOON", 1),
+        "old_pothole": make("old_pothole", "POTHOLE", "NORMAL", 9),
+        "high_light": make("high_light", "STREET_LIGHT", "HIGH", 2),
+        "new_pothole": make("new_pothole", "POTHOLE", "LOW", 1),
     }
 
 
@@ -45,7 +44,7 @@ def test_most_pressing_first_by_default(
 ) -> None:
     """With nothing chosen, the list is as before."""
     assert listed(manager_client) == [
-        jobs["urgent_light"].pk,
+        jobs["high_light"].pk,
         jobs["old_pothole"].pk,
         jobs["new_pothole"].pk,
     ]
@@ -54,9 +53,9 @@ def test_most_pressing_first_by_default(
 @pytest.mark.parametrize(
     ("sort", "expected"),
     [
-        ("oldest", ["old_pothole", "urgent_light", "new_pothole"]),
-        ("newest", ["new_pothole", "urgent_light", "old_pothole"]),
-        ("type", ["old_pothole", "new_pothole", "urgent_light"]),
+        ("oldest", ["old_pothole", "high_light", "new_pothole"]),
+        ("newest", ["new_pothole", "high_light", "old_pothole"]),
+        ("type", ["old_pothole", "new_pothole", "high_light"]),
     ],
 )
 def test_sorting(
@@ -77,12 +76,11 @@ def test_filter_by_problem_type(manager_client: Client, jobs: dict[str, Job]) ->
 
 
 def test_filters_combine(manager_client: Client, jobs: dict[str, Job]) -> None:
-    """Problem type, priority, urgency and status narrow the list together."""
+    """Problem type, priority and status narrow the list together."""
     pothole = jobs["old_pothole"].issue_type
     query = {
         "issue_type": str(pothole.pk),
         "priority": str(Priority.objects.get(code="LOW").pk),
-        "urgency": str(Urgency.objects.get(code="SOON").pk),
         "status": str(JobStatus.objects.get(code="TRIAGED").pk),
     }
 
@@ -122,9 +120,9 @@ def test_clear_link_only_when_filtered(
 ) -> None:
     """Clear appears once something is chosen, and no match says so."""
     plain = manager_client.get(reverse("employees:dispatch")).content.decode()
-    emergency = Urgency.objects.get(code="EMERGENCY")
+    critical = Priority.objects.get(code="CRITICAL")
     filtered = manager_client.get(
-        reverse("employees:dispatch"), {"urgency": str(emergency.pk)}
+        reverse("employees:dispatch"), {"priority": str(critical.pk)}
     ).content.decode()
 
     assert ">Clear<" not in plain

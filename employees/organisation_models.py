@@ -36,14 +36,6 @@ class IssueType(models.Model):
         blank=True,
         help_text="New jobs of this type start at this priority (Normal if empty).",
     )
-    default_urgency = models.ForeignKey(
-        "employees.Urgency",
-        on_delete=models.PROTECT,
-        related_name="+",
-        null=True,
-        blank=True,
-        help_text="New jobs of this type start at this urgency (Routine if empty).",
-    )
     keywords = models.CharField(
         max_length=500,
         blank=True,
