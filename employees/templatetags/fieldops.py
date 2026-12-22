@@ -14,6 +14,7 @@ PRIORITY_COLOURS = {
     "NORMAL": "#2563eb",
     "LOW": "#64748b",
 }
+DEFAULT_COLOUR = "#64748b"
 
 # Status codes mapped onto the stylesheet's status colours.
 STATUS_STYLES = {
@@ -37,7 +38,7 @@ def priority(option: Priority | None) -> SafeString | str:
         return ""
     return format_html(
         '<span class="priority" style="--c:{}">{}</span>',
-        PRIORITY_COLOURS.get(option.code, "#64748b"),
+        PRIORITY_COLOURS.get(option.code, DEFAULT_COLOUR),
         option.label,
     )
 
