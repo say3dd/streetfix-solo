@@ -33,6 +33,8 @@
     source.value = how;
     status.textContent =
       how === "GPS" ? "Pin placed at your location" : "Pin placed. Drag it to adjust.";
+    // Tells report-nearby.js to look for problems already reported here.
+    document.dispatchEvent(new CustomEvent("pinplaced"));
   }
 
   // Keep the pin when the form comes back with errors.

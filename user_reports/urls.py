@@ -11,6 +11,7 @@ from .views import (
     ChatSendView,
     ChatView,
     HomeView,
+    NearbyReportsView,
     NewUserReportView,
     StopUpdatesView,
     ThanksView,
@@ -23,6 +24,7 @@ app_name = "user_reports"
 urlpatterns = [
     path("", HomeView.as_view(), name="home"),
     path("report/new/", NewUserReportView.as_view(), name="new"),
+    path("report/nearby/", NearbyReportsView.as_view(), name="nearby"),
     path("report/chat/", ChatView.as_view(), name="chat"),
     path("report/chat/message/", ChatMessageView.as_view(), name="chat_message"),
     path("report/chat/send/", ChatSendView.as_view(), name="chat_send"),

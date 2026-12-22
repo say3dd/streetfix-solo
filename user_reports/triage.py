@@ -9,6 +9,9 @@ Runs straight after a report is saved, with nobody involved:
    job ready for dispatch. A job's priority goes up one level once enough
    residents have reported it.
 
+A resident who says theirs is the same problem as one already reported skips
+all that and joins its job (``join_job``).
+
 Managers only see the reports left for them (``needs_review``).
 """
 
@@ -114,6 +117,28 @@ def place_on_job(
         raise_priority_if_widely_reported(job)
     notify_after_save(report)
     return report
+
+
+def join_job(report: UserReport, job: Job, photos: Sequence[bytes] = ()) -> UserReport:
+    """Add the report to the job the resident picked as the same problem."""
+    with transaction.atomic():
+        still_open = (
+            Job.objects.select_for_update()
+            .filter(pk=job.pk)
+            .exclude(status__code__in=OPEN_JOB_EXCLUDED)
+            .exists()
+        )
+        if still_open:
+            report.classified_by = UserReport.Classifier.RESIDENT
+            report.triage = UserReport.Triage.ADDED_TO_JOB
+            report.job = job
+            report.triaged_at = timezone.now()
+            report.save()
+            raise_priority_if_widely_reported(job)
+            notify_after_save(report)
+            return report
+    # It ended while they were filling in the form, so treat theirs as new.
+    return triage_report(report, photos)
 
 
 def nearby_open_job(

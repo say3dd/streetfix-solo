@@ -14,9 +14,12 @@ from django.http import HttpRequest, HttpResponse, HttpResponseRedirect, JsonRes
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.decorators import method_decorator
+from django.utils.formats import date_format
+from django.utils.timezone import localtime
 from django.views import View
 from global_login_required import login_not_required
 
+from employees.job_reports import open_jobs_near
 from employees.organisation_models import IssueType
 from employees.photo_storage import store_photo
 
@@ -27,10 +30,11 @@ from .chat import (
     next_turn,
     resident_text,
 )
-from .forms import ChangeEmailForm, TrackLookupForm, UserReportForm
+from .forms import ChangeEmailForm, NearbyForm, TrackLookupForm, UserReportForm
 from .models import UserReport, UserReportPhoto
-from .triage import triage_report
+from .triage import join_job, triage_report
 from .updates import (
+    BOOKED_STATUSES,
     change_email,
     gets_emails,
     is_expired,
@@ -112,6 +116,38 @@ class NewUserReportView(View):
         return submit_report(request, form, self.page)
 
 
+@method_decorator(login_not_required, name="dispatch")
+class NearbyReportsView(View):
+    """Problems already reported near the resident's pin, as JSON.
+
+    Anyone can ask, so it only says what kind of problem, how far away, since
+    when and how it's going: never what residents wrote or who they are. The
+    pin is posted so it stays out of web addresses and logs.
+    """
+
+    def post(self, request: HttpRequest) -> JsonResponse:
+        """List the open jobs near the pin, closest first."""
+        form = NearbyForm(request.POST)
+        if not form.is_valid():
+            return JsonResponse({"error": "Put a pin on the map first."}, status=400)
+        found = open_jobs_near(
+            form.cleaned_data["latitude"],
+            form.cleaned_data["longitude"],
+            form.cleaned_data["issue_type"],
+        )
+        problems = [
+            {
+                "id": item.job.pk,
+                "type": item.job.issue_type.name,
+                "metres": item.metres,
+                "since": date_format(localtime(item.job.created_at), "j F"),
+                "booked": item.job.status.code in BOOKED_STATUSES,
+            }
+            for item in found[: settings.NEARBY_JOBS_SHOWN]
+        ]
+        return JsonResponse({"problems": problems})
+
+
 def submit_report(
     request: HttpRequest,
     form: UserReportForm,
@@ -143,7 +179,11 @@ def submit_report(
             raise
         return show_reference(request, earlier)
     # After saving, so a slow or missing AI model never loses a report.
-    triage_report(report, photos)
+    same_as = form.cleaned_data["same_as"]
+    if same_as is not None:
+        join_job(report, same_as, photos)
+    else:
+        triage_report(report, photos)
     return show_reference(request, report)
 
 

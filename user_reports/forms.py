@@ -10,9 +10,14 @@ from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import UploadedFile
 from django.utils import timezone
 
+from employees.job_models import Job
 from employees.organisation_models import IssueType
 
 from .models import UserReport
+from .triage import OPEN_JOB_EXCLUDED, metres_between
+
+# Kept as the description when someone picks a problem and adds nothing.
+SAME_PROBLEM = "Same problem as the one already reported."
 
 MAX_PHOTOS = 3
 MAX_PHOTO_BYTES = 10 * 1024 * 1024
@@ -66,6 +71,16 @@ class UserReportForm(forms.ModelForm):  # type: ignore[type-arg]
         help_text="Not sure? Leave it, and we'll work it out from your description.",
     )
     photos = MultiplePhotoField(label="Photos (optional)")
+    # The open job the resident picked as the same problem, if any.
+    same_as = forms.ModelChoiceField(
+        queryset=Job.objects.exclude(status__code__in=OPEN_JOB_EXCLUDED),
+        required=False,
+        widget=forms.HiddenInput(),
+        error_messages={
+            "invalid_choice": "That problem has just been dealt with. "
+            "Check the list again, or send yours as a new report."
+        },
+    )
 
     class Meta:
         model = UserReport
@@ -107,9 +122,18 @@ class UserReportForm(forms.ModelForm):  # type: ignore[type-arg]
             "longitude": {"required": "Put a pin on the map where the problem is."},
         }
 
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        """Let people who picked a problem already reported skip describing it."""
+        super().__init__(*args, **kwargs)
+        self.picked_one = bool(self.data.get(self.add_prefix("same_as")))
+        if self.picked_one:
+            self.fields["description"].required = False
+
     def clean_description(self) -> str:
         """Ask for enough detail for an officer to find and judge the problem."""
         text = str(self.cleaned_data["description"]).strip()
+        if self.picked_one:
+            return text or SAME_PROBLEM
         if len(text) < 10:
             raise ValidationError("Tell us a little more (at least 10 characters).")
         return text
@@ -138,7 +162,30 @@ class UserReportForm(forms.ModelForm):  # type: ignore[type-arg]
                 "wants_updates",
                 "Add an email address or phone number so we can send updates.",
             )
+        self.check_same_problem(cleaned)
         return cleaned
+
+    def check_same_problem(self, cleaned: dict[str, Any]) -> None:
+        """The problem they picked must be near their pin; its type becomes theirs."""
+        job = cleaned.get("same_as")
+        latitude, longitude = cleaned.get("latitude"), cleaned.get("longitude")
+        if job is None or latitude is None or longitude is None:
+            return
+        metres = metres_between(latitude, longitude, job.latitude, job.longitude)
+        if round(metres) > settings.NEARBY_JOBS_RADIUS_METRES:
+            self.add_error("same_as", "That problem is too far from your pin.")
+            return
+        cleaned["issue_type"] = job.issue_type
+
+
+class NearbyForm(forms.Form):
+    """Where the resident's pin is, and the type of problem if they chose one."""
+
+    issue_type = forms.ModelChoiceField(
+        queryset=IssueType.objects.all(), required=False
+    )
+    latitude = forms.DecimalField(min_value=-90, max_value=90)
+    longitude = forms.DecimalField(min_value=-180, max_value=180)
 
 
 class ChangeEmailForm(forms.Form):

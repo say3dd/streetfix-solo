@@ -19,6 +19,56 @@
   padding: 8px;
 }
 
+/* Problems already reported near the pin. */
+.nearby-reports {
+  margin-top: 16px;
+  padding: 16px;
+  border: 1px solid #e5e5e5;
+  border-radius: 6px;
+}
+
+.nearby-reports .nearby-heading {
+  margin: 0 0 4px;
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+.nearby-list {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nearby-option {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 14px;
+  border: 2px solid #d8dee8;
+  border-radius: 6px;
+  background: #ffffff;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.nearby-option:hover,
+.nearby-option:focus-visible,
+.nearby-option[aria-pressed="true"] {
+  border-color: var(--theme-primary, #2563eb);
+}
+
+.nearby-option[aria-pressed="true"] {
+  background: #eef3fe;
+}
+
 /* ---------- Landing page ---------- */
 .landing {
   --landing-ink: #0f172a;
