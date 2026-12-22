@@ -61,35 +61,6 @@ class OfficerMixin(LoginRequiredMixin):
         )
 
 
-def _with_visit(item: Job, employee: Employee) -> Job:
-    """Attach the officer's role, next step and the job's address."""
-    report = field_work.draft_report(item, employee)
-    arrived = report is not None and report.arrived_at is not None
-    item.is_case_officer = field_work.is_case_officer(item, employee)  # type: ignore[attr-defined]
-    item.next_step = (  # type: ignore[attr-defined]
-        "in_progress"
-        if item.status.code == "IN_PROGRESS"
-        else "arrived"
-        if arrived
-        else "assigned"
-    )
-    item.address = geo.street_address(item)  # type: ignore[attr-defined]
-    return item
-
-
-def _day(employee: Employee) -> tuple[list[Job], Job | None, geo.DayPlan]:
-    """Return the officer's jobs in route order, the current one and ETAs."""
-    jobs = [_with_visit(item, employee) for item in field_work.my_work(employee)]
-    current = next((j for j in jobs if j.next_step != "assigned"), None)  # type: ignore[attr-defined]
-    if current is not None:
-        jobs.remove(current)
-        jobs.insert(0, current)
-    plan = geo.plan_day(jobs, on_site=current)
-    for job in jobs:
-        job.leg = plan.legs.get(job.pk)  # type: ignore[attr-defined]
-    return jobs, current, plan
-
-
 def _map_points(jobs: list[Job]) -> dict[str, Any]:
     """Return what the map script needs: the depot and each stop."""
     lat, lng = geo.depot()
@@ -116,7 +87,7 @@ class MyJobsView(OfficerMixin, View):
     def get(self, request: HttpRequest) -> HttpResponse:
         """Show the officer's jobs as a list or on a map."""
         employee = self.employee()
-        jobs, current, plan = _day(employee)
+        jobs, current, plan = field_work.day_of_work(employee)
         hero = jobs[0] if jobs else None
         done = list(field_work.reported_today(employee))
         total = len(jobs) + len(done)
@@ -144,7 +115,7 @@ class MapView(OfficerMixin, View):
 
     def get(self, request: HttpRequest) -> HttpResponse:
         """Show the route map."""
-        jobs, _, _ = _day(self.employee())
+        jobs, _, _ = field_work.day_of_work(self.employee())
         return self.page("map.html", {"tab": "map", "map_points": _map_points(jobs)})
 
 
@@ -173,9 +144,9 @@ class JobView(OfficerMixin, View):
     def render_job(self, item: Job, form: CommentForm | None = None) -> HttpResponse:
         """Show the job page."""
         employee = self.employee()
-        jobs, _, _ = _day(employee)
+        jobs, _, _ = field_work.day_of_work(employee)
         planned = next((job for job in jobs if job.pk == item.pk), None)
-        job = planned or _with_visit(item, employee)
+        job = planned or field_work.with_visit(item, employee)
         comments = list(item.comments.select_related("author"))
         first_report = item.user_reports.order_by("created_at").first()
         return self.page(
@@ -234,7 +205,7 @@ class BeforePhotoView(OfficerMixin, View):
         return self.page(
             "before_photo.html",
             {
-                "job": _with_visit(report.job, self.employee()),
+                "job": field_work.with_visit(report.job, self.employee()),
                 "photos": report.photos.filter(tag=VisitPhoto.Tag.BEFORE),
                 "form": form or BeforePhotoForm(),
                 "min_reason": field_work.NO_PHOTO_REASON_MIN_LENGTH,
@@ -300,7 +271,7 @@ class VisitReportView(OfficerMixin, View):
         return self.page(
             "report.html",
             {
-                "job": _with_visit(report.job, self.employee()),
+                "job": field_work.with_visit(report.job, self.employee()),
                 "report": report,
                 "form": form,
                 "outcomes": VisitReport.Outcome.choices,
@@ -367,7 +338,7 @@ class VisitSummaryView(VisitReportView):
         return self.page(
             "summary.html",
             {
-                "job": _with_visit(report.job, self.employee()),
+                "job": field_work.with_visit(report.job, self.employee()),
                 "report": report,
                 "text": text,
                 "errors": errors,

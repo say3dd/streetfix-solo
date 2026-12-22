@@ -136,7 +136,7 @@
                 <div class="row" style="flex-wrap:nowrap">
                   <span class="avatar sm">{{ row.employee.name|slice:":1" }}</span>
                   <div>
-                    <b>{{ row.employee.name }}</b>
+                    <a href="{% url 'employees:employee' row.employee.pk %}"><b>{{ row.employee.name }}</b></a>
                     <div class="sub">
                       <span
                         class="dotc

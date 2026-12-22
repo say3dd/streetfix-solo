@@ -1,0 +1,193 @@
+{# djlint:off H021 #}
+{% extends "employees/manager_base.html" %}
+
+{% load fieldops static %}
+
+{% block title %}{{ employee.name }}{% endblock %}
+
+{% block extra_head %}
+  <link href="{% static 'css/analytics.css' %}" rel="stylesheet">
+  {% if points.stops or points.waiting %}
+    <link
+      crossorigin=""
+      href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      rel="stylesheet"
+    >
+  {% endif %}
+{% endblock extra_head %}
+
+{% block heading %}
+  <a
+    class="btn"
+    href="{% url 'employees:dashboard' %}"
+    style="margin-bottom:14px"
+  ><span aria-hidden="true">←</span> Back to overview</a>
+  <h1>{{ employee.name }}</h1>
+  <div class="meta">
+    {% if jobs.current %}
+      <span class="chip ok">On a job now</span>
+    {% elif not jobs.total %}
+      <span class="chip">No open jobs</span>
+    {% endif %}
+    <span class="muted small">{{ employee.department }}</span>
+  </div>
+{% endblock heading %}
+
+{% block manager_content %}
+  <div class="grid g-main route-grid">
+    <section class="card">
+      <div class="card-h">
+        <h2 class="grow">Where their jobs are</h2>
+        {% if jobs.route %}
+          <span class="hint">About {{ jobs.plan.km|floatformat:0 }} km, {{ jobs.plan.travel_minutes|minutes }} driving</span>
+        {% endif %}
+      </div>
+      {% if points.stops or points.waiting %}
+        <div
+          id="route-map"
+          class="job-map"
+          aria-label="Map of {{ employee.name }}'s open jobs"
+          role="region"
+        ></div>
+        <div class="map-key">
+          <span><i class="stop-pin">1</i>Order to visit, coloured by priority</span>
+          {% if points.waiting %}
+            <span><i class="job-pin"></i>Paused or not ready</span>
+          {% endif %}
+          <span><i class="depot-pin"></i>Depot</span>
+        </div>
+      {% else %}
+        <p class="empty">No jobs to show on the map.</p>
+      {% endif %}
+    </section>
+
+    <section class="card">
+      <div class="card-h">
+        <h2 class="grow">Open jobs</h2>
+        <span class="count">{{ jobs.total }}</span>
+      </div>
+      {% if jobs.total %}
+        <nav class="list" aria-label="Open jobs">
+          {% for job in jobs.route %}
+            <a href="{% url 'employees:dispatch_detail' job.pk %}">
+              <span class="stop-pin" style="--c:{{ job.priority|priority_colour }}">{{ forloop.counter }}</span>
+              {% include "employees/includes/open_job.html" %}
+            </a>
+          {% endfor %}
+          {% for job in jobs.waiting %}
+            <a href="{% url 'employees:dispatch_detail' job.pk %}">
+              <span class="stop-pin none" aria-hidden="true">–</span>
+              {% include "employees/includes/open_job.html" %}
+            </a>
+          {% endfor %}
+        </nav>
+      {% else %}
+        <p class="empty">{{ employee.name }} has no open jobs.</p>
+      {% endif %}
+    </section>
+  </div>
+
+  <section id="statistics" class="card">
+    <div class="card-h">
+      <h2 class="grow">Statistics</h2>
+      <nav class="seg" aria-label="Period">
+        {% for key, label in periods %}
+          <a
+            class="{% if key == period %}on{% endif %}"
+            href="{% if key == period %}{{ request.path }}{% else %}?period={{ key }}{% endif %}#statistics"
+            {% if key == period %}aria-current="page"{% endif %}
+          >{{ label }}</a>
+        {% endfor %}
+      </nav>
+    </div>
+    <div class="kpis">
+      {% for tile in tiles %}
+        <div>
+          <span>{{ tile.label }}</span>
+          <b>{{ tile.value }}</b>
+          {% if tile.change %}
+            <small
+              class="trend{% if tile.good is True %}
+                       good{% elif tile.good is False %}
+                       bad{% endif %}"
+            >{{ tile.change }}</small>
+          {% endif %}
+        </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <div class="grid g-main">
+    <section class="card">
+      <div class="card-h">
+        <h2 class="grow">Recent visits</h2>
+        <span class="hint">Latest first</span>
+      </div>
+      {% if recent_visits %}
+        <div class="table-wrap">
+          <table>
+            <tr>
+              <th>When</th>
+              <th>Job</th>
+              <th>Outcome</th>
+              <th>Time on site</th>
+            </tr>
+            {% for visit in recent_visits %}
+              <tr>
+                <td class="nowrap">{{ visit.submitted_at|date:"j M Y, H:i" }}</td>
+                <td>
+                  <a href="{% url 'employees:dispatch_detail' visit.job_id %}">#{{ visit.job_id }}</a> {{ visit.job.issue_type }}
+                  {% if visit.work_done or visit.findings %}
+                    <div class="sub">{{ visit.work_done|default:visit.findings|truncatechars:90 }}</div>
+                  {% endif %}
+                </td>
+                <td>{{ visit.get_outcome_display }}</td>
+                <td class="num">
+                  {% if visit.on_site %}
+                    {{ visit.on_site|minutes }}
+                  {% else %}
+                    <span class="muted">—</span>
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </table>
+        </div>
+      {% else %}
+        <p class="empty">No visits reported yet.</p>
+      {% endif %}
+    </section>
+
+    <section class="card">
+      <div class="card-h">
+        <h2 class="grow">How visits ended</h2>
+        <span class="hint">{% for key, label in periods %}{% if key == period %}{{ label }}{% endif %}{% endfor %}</span>
+      </div>
+      {% if outcomes %}
+        <ul class="list">
+          {% for outcome in outcomes %}
+            <li>
+              <div class="grow">
+                {{ outcome.label }}
+                <div class="prog" style="margin-top:6px">
+                  <i style="width:{{ outcome.percent }}%"></i>
+                </div>
+              </div>
+              <span class="num">{{ outcome.count }}</span>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="empty">No visits in this period.</p>
+      {% endif %}
+    </section>
+  </div>
+{% endblock manager_content %}
+
+{% block extra_js %}
+  {% if points.stops or points.waiting %}
+    {{ points|json_script:"route-points" }}
+    <script crossorigin="" src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="{% static 'js/route-map.js' %}"></script>
+  {% endif %}
+{% endblock extra_js %}

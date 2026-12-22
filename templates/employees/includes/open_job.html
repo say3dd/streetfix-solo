@@ -1,0 +1,13 @@
+{# djlint:off H021 #}
+{% load fieldops %}
+
+<div class="grow">
+  <b>#{{ job.pk }} {{ job.issue_type }}</b>
+  <div class="small muted">{{ job.address }}</div>
+  <div class="row" style="margin-top:4px">
+    {% priority job.priority %}
+    {% status job %}
+    {% if not job.is_case_officer %}<span class="chip">Support</span>{% endif %}
+  </div>
+</div>
+<span class="chev">›</span>

@@ -35,6 +35,7 @@ from .forms import (
     DispatchFilterForm,
     RemoveFromWorkForm,
 )
+from .individual import open_jobs, route_points, statistics, visit_outcomes, visits
 from .job_models import Job, JobAssignment
 from .organisation_models import Employee
 from .overview import (
@@ -49,6 +50,9 @@ from .overview import (
     urgent_unassigned,
     workforce,
 )
+
+# How many of an employee's latest visits their page lists.
+RECENT_VISITS = 10
 
 
 def home_url(user: User | AnonymousUser) -> str | None:
@@ -154,6 +158,35 @@ class EmployeeDashboardView(ManagerMixin, TemplateView):
             attention_total=sum(stage.count for stage in attention),
             workforce=rows,
             working=sum(1 for row in rows if row.working_on is not None),
+        )
+        return context
+
+
+class EmployeeView(ManagerMixin, TemplateView):
+    """One employee: the jobs they have open, and how their work has gone."""
+
+    template_name = "employees/employee.html"
+
+    def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
+        """Gather the employee's jobs, route, statistics and recent visits."""
+        context = super().get_context_data(**kwargs)
+        employee = get_object_or_404(
+            Employee, pk=self.kwargs["pk"], department=self.manager().department
+        )
+        period = self.request.GET.get("period", "")
+        if period not in PERIODS:
+            period = ""  # None picked: all their work.
+        jobs = open_jobs(employee)
+        context.update(
+            self.shell_context("overview"),
+            employee=employee,
+            jobs=jobs,
+            points=route_points(jobs),
+            period=period,
+            periods=[(key, label) for key, (label, _) in PERIODS.items()],
+            tiles=statistics(employee, period),
+            outcomes=visit_outcomes(employee, period),
+            recent_visits=visits(employee)[:RECENT_VISITS],
         )
         return context
 

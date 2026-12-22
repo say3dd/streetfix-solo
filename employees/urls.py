@@ -21,6 +21,7 @@ from .views import (
     DispatchDetailView,
     DispatchListView,
     EmployeeDashboardView,
+    EmployeeView,
 )
 
 app_name = "employees"
@@ -33,6 +34,7 @@ urlpatterns = [
         DispatchDetailView.as_view(),
         name="dispatch_detail",
     ),
+    path("people/<int:pk>/", EmployeeView.as_view(), name="employee"),
     path("analytics/", AnalyticsView.as_view(), name="analytics"),
     path("triage/", TriageListView.as_view(), name="triage"),
     path("triage/<int:pk>/", TriageDetailView.as_view(), name="triage_detail"),
