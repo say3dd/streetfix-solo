@@ -76,6 +76,17 @@ def test_employee_dashboard_view_extends_manager_layout(
     )
 
 
+def test_manager_pages_have_buttons_to_hide_and_show_the_side_bar(
+    manager_client: Client,
+) -> None:
+    """Test that the side bar can be hidden and brought back."""
+    content = manager_client.get(reverse("employees:dashboard")).content.decode()
+
+    assert 'id="side-hide"' in content
+    assert 'id="side-show"' in content
+    assert "js/side-bar.js" in content
+
+
 def test_employee_dashboard_view_resolves_to_correct_view_class() -> None:
     """Test that the URL resolves to the EmployeeDashboardView class."""
     resolver_match = resolve("/employees/")
