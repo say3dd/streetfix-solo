@@ -12,6 +12,7 @@ from django.db import transaction
 from django.db.models import QuerySet
 from django.utils import timezone
 
+from . import geo
 from .dispatch import PRIORITY_RANK, _rank, _status
 from .job_models import Job, JobComment, VisitPhoto, VisitReport
 from .organisation_models import Employee
@@ -69,6 +70,35 @@ def draft_report(job: Job, employee: Employee) -> VisitReport | None:
     return job.visit_reports.filter(
         employee=employee, submitted_at__isnull=True
     ).first()
+
+
+def with_visit(item: Job, employee: Employee) -> Job:
+    """Attach the officer's role, next step and the job's address."""
+    report = draft_report(item, employee)
+    arrived = report is not None and report.arrived_at is not None
+    item.is_case_officer = is_case_officer(item, employee)  # type: ignore[attr-defined]
+    item.next_step = (  # type: ignore[attr-defined]
+        "in_progress"
+        if item.status.code == "IN_PROGRESS"
+        else "arrived"
+        if arrived
+        else "assigned"
+    )
+    item.address = geo.street_address(item)  # type: ignore[attr-defined]
+    return item
+
+
+def day_of_work(employee: Employee) -> tuple[list[Job], Job | None, geo.DayPlan]:
+    """Return the officer's jobs in route order, the current one and ETAs."""
+    jobs = [with_visit(item, employee) for item in my_work(employee)]
+    current = next((j for j in jobs if j.next_step != "assigned"), None)  # type: ignore[attr-defined]
+    if current is not None:
+        jobs.remove(current)
+        jobs.insert(0, current)
+    plan = geo.plan_day(jobs, on_site=current)
+    for job in jobs:
+        job.leg = plan.legs.get(job.pk)  # type: ignore[attr-defined]
+    return jobs, current, plan
 
 
 def _check_case_officer(job: Job, employee: Employee) -> None:

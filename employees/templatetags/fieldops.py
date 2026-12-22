@@ -1,5 +1,7 @@
 """Template tags for the priority and status chips on employee pages."""
 
+from datetime import timedelta
+
 from django import template
 from django.utils.html import format_html
 from django.utils.safestring import SafeString
@@ -43,6 +45,12 @@ def priority(option: Priority | None) -> SafeString | str:
     )
 
 
+@register.filter
+def priority_colour(option: Priority) -> str:
+    """Return a priority's colour, for numbers that match the map's pins."""
+    return PRIORITY_COLOURS.get(option.code, DEFAULT_COLOUR)
+
+
 @register.simple_tag
 def status(job: Job) -> SafeString:
     """Render a job's status as a coloured chip."""
@@ -71,8 +79,10 @@ def officer_status(job: Job) -> SafeString:
 
 
 @register.filter
-def minutes(value: float | None) -> str:
-    """Show a number of minutes as "45 min" or "1h 05m"."""
+def minutes(value: float | timedelta | None) -> str:
+    """Show a duration, or a number of minutes, as "45 min" or "1h 05m"."""
+    if isinstance(value, timedelta):
+        value = value / timedelta(minutes=1)
     total = round(value or 0)
     if total < 60:
         return f"{total} min"
