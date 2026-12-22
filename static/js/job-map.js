@@ -41,7 +41,7 @@
     link.className = "btn primary";
     box.append(
       line("b", pin.name),
-      line("span", pin.priority + " · " + pin.status),
+      line("span", pin.priority + " priority · " + pin.status),
       line("span", reports + (pin.unassigned ? " · Needs a case officer" : "")),
       link
     );
@@ -50,7 +50,7 @@
 
   const markers = pins.map(function (pin, index) {
     const size = pin.unassigned ? 22 : 16;
-    const label = pin.name + ", " + pin.priority + ", " + pin.status;
+    const label = pin.name + ", " + pin.priority + " priority, " + pin.status;
     const marker = L.marker([pin.lat, pin.lng], {
       icon: L.divIcon({
         className: "job-pin" + (pin.unassigned ? " unassigned" : ""),

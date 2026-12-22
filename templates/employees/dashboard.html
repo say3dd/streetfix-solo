@@ -100,12 +100,14 @@
         role="region"
       ></div>
       <div class="map-key">
+        <b>Priority</b>
         {% for label, colour in priority_key.items %}
           <span><i class="job-pin unassigned" style="--c:{{ colour }}"></i>{{ label }}</span>
         {% endfor %}
         <span class="grow"></span>
-        <span><i class="job-pin unassigned"></i>Needs a case officer</span>
-        <span><i class="job-pin"></i>Has one</span>
+        <b>Case officer</b>
+        <span><i class="job-pin unassigned"></i>Needed</span>
+        <span><i class="job-pin"></i>Assigned</span>
       </div>
     {% else %}
       <p class="empty">No open jobs to show.</p>
