@@ -253,7 +253,7 @@ class DispatchDetailView(ManagerMixin, View):
     def job(self, pk: int) -> Job:
         """Return the job if it belongs to the dispatcher's department."""
         return get_object_or_404(
-            Job.objects.select_related("issue_type", "priority", "urgency", "status"),
+            Job.objects.select_related("issue_type", "priority", "status"),
             pk=pk,
             issue_type__department=self.manager().department,
         )

@@ -17,7 +17,6 @@ from employees.job_models import (
     JobStatus,
     JobStatusChange,
     Priority,
-    Urgency,
 )
 from employees.organisation_models import Department, Employee, IssueType
 
@@ -54,7 +53,6 @@ def create_job() -> Job:
         latitude=Decimal("51.500000"),
         longitude=Decimal("-0.120000"),
         priority=Priority.objects.get(code="NORMAL"),
-        urgency=Urgency.objects.get(code="ROUTINE"),
         status=JobStatus.objects.get(code="SUBMITTED"),
     )
 
@@ -148,12 +146,6 @@ def test_fixed_option_rows_are_seeded_with_editable_labels() -> None:
         "NORMAL",
         "HIGH",
         "CRITICAL",
-    }
-    assert set(Urgency.objects.values_list("code", flat=True)) == {
-        "ROUTINE",
-        "SOON",
-        "URGENT",
-        "EMERGENCY",
     }
     assert set(JobStatus.objects.values_list("code", flat=True)) == {
         "SUBMITTED",

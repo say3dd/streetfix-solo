@@ -27,7 +27,6 @@ from .job_models import (
     JobStatus,
     JobStatusChange,
     Priority,
-    Urgency,
     VisitReport,
 )
 from .organisation_models import Department, Employee, IssueType
@@ -42,12 +41,6 @@ BOOK_IN_DAYS = {
     "LOW": (1.0, 6.0),
 }
 PRIORITY_WEIGHTS = {"CRITICAL": 1, "HIGH": 3, "NORMAL": 8, "LOW": 3}
-URGENCY_FOR = {
-    "CRITICAL": "EMERGENCY",
-    "HIGH": "URGENT",
-    "NORMAL": "SOON",
-    "LOW": "ROUTINE",
-}
 TYPE_WEIGHTS = {
     "POTHOLE": 5,
     "STREETLIGHT": 3,
@@ -88,7 +81,6 @@ class _History:
         }
         self.status = {s.code: s for s in JobStatus.objects.all()}
         self.priority = {p.code: p for p in Priority.objects.all()}
-        self.urgency = {u.code: u for u in Urgency.objects.all()}
         self.reasons = list(CancellationReason.objects.all())
         self.jobs = 0
 
@@ -149,7 +141,6 @@ class _History:
             latitude=lat,
             longitude=lng,
             priority=self.priority[priority],
-            urgency=self.urgency[URGENCY_FOR[priority]],
             status=self.status["SUBMITTED"],
         )
         self.jobs += 1

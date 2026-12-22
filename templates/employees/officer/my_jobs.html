@@ -32,7 +32,6 @@
       <div class="hero-meta">
         {% priority hero.priority %}
         <span>ETA <b>{{ hero.leg.eta|time:"H:i" }}</b></span>
-        <span>Urgency <b>{{ hero.urgency.label }}</b></span>
       </div>
       {% if hero.is_case_officer %}
         {% include "employees/officer/includes/next_step.html" with job=hero %}

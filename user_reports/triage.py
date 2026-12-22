@@ -24,7 +24,7 @@ from django.db import transaction
 from django.db.models import Q, QuerySet
 from django.utils import timezone
 
-from employees.job_models import CancellationReason, Job, JobStatus, Priority, Urgency
+from employees.job_models import CancellationReason, Job, JobStatus, Priority
 from employees.organisation_models import Department, Employee, IssueType
 
 from .classify import Classification, classify
@@ -100,7 +100,6 @@ def place_on_job(
             latitude=report.latitude,
             longitude=report.longitude,
             priority=issue_type.default_priority or Priority.objects.get(code="NORMAL"),
-            urgency=issue_type.default_urgency or Urgency.objects.get(code="ROUTINE"),
             status=JobStatus.objects.get(code="SUBMITTED"),
         )
         job.transition_to(

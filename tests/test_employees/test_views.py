@@ -167,9 +167,9 @@ def test_dashboard_headings_use_option_labels_from_the_admin(
     response = manager_client.get(reverse("employees:dashboard"))
     attention = [stage.label for stage in response.context["attention"]]
 
-    assert "Top or emergency with no case officer" in attention
+    assert "Top jobs with no case officer" in attention
     assert "Done, waiting to be closed" in attention
-    assert b"<b>Top or emergency with no case officer</b>" in response.content
+    assert b"<b>Top jobs with no case officer</b>" in response.content
 
 
 def test_needs_attention_flags_urgent_and_old_unassigned_work(
@@ -185,7 +185,7 @@ def test_needs_attention_flags_urgent_and_old_unassigned_work(
     response = manager_client.get(reverse("employees:dashboard"))
     attention = {stage.label: stage.count for stage in response.context["attention"]}
 
-    assert attention["Critical or emergency with no case officer"] == 1
+    assert attention["Critical jobs with no case officer"] == 1
     assert attention["Waiting over a week for a case officer"] == 1
     assert response.context["attention_total"] == 2
 

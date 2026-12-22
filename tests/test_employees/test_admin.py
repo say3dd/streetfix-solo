@@ -12,7 +12,6 @@ from employees.job_models import (
     Job,
     JobStatus,
     Priority,
-    Urgency,
 )
 from employees.organisation_models import Department, Employee, IssueType
 
@@ -36,7 +35,6 @@ def test_admin_status_change_uses_transition_operation(db: None) -> None:
         latitude=Decimal("51.500000"),
         longitude=Decimal("-0.120000"),
         priority=Priority.objects.get(code="NORMAL"),
-        urgency=Urgency.objects.get(code="ROUTINE"),
         status=JobStatus.objects.get(code="SUBMITTED"),
     )
     item.status = JobStatus.objects.get(code="CANCELLED")

@@ -9,7 +9,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from .dispatch import dispatchable_work
-from .job_models import Job, JobAssignment, JobStatus, Priority, Urgency
+from .job_models import Job, JobAssignment, JobStatus, Priority
 from .organisation_models import Department, Employee
 from .templatetags.fieldops import DEFAULT_COLOUR, PRIORITY_COLOURS
 
@@ -94,11 +94,11 @@ def needs_case_officer_count(department: Department) -> int:
 
 
 def urgent_unassigned(department: Department, limit: int = 5) -> list[Job]:
-    """Return critical or emergency work with no case officer, oldest first."""
+    """Return critical work with no case officer, oldest first."""
     return list(
         _unassigned(department)
-        .filter(Q(priority__code="CRITICAL") | Q(urgency__code="EMERGENCY"))
-        .select_related("issue_type", "priority", "urgency")
+        .filter(priority__code="CRITICAL")
+        .select_related("issue_type", "priority")
         .order_by("created_at")[:limit]
     )
 
@@ -122,10 +122,9 @@ def status_label(code: str) -> str:
 
 
 def urgent_heading() -> str:
-    """Name critical or emergency work with no case officer, in admin labels."""
+    """Name critical work with no case officer, by its label in the admin."""
     critical = _label(Priority.objects.all(), "CRITICAL")
-    emergency = _label(Urgency.objects.all(), "EMERGENCY")
-    return f"{critical} or {emergency.lower()} with no case officer"
+    return f"{critical} jobs with no case officer"
 
 
 def job_flow(department: Department) -> list[Stage]:
@@ -181,9 +180,7 @@ def needs_attention(department: Department) -> list[Stage]:
     return [
         Stage(
             urgent_heading(),
-            unassigned.filter(
-                Q(priority__code="CRITICAL") | Q(urgency__code="EMERGENCY")
-            ).count(),
+            unassigned.filter(priority__code="CRITICAL").count(),
             "employees:dispatch",
             "danger",
         ),

@@ -14,7 +14,6 @@ from .job_models import (
     JobStatus,
     JobStatusChange,
     Priority,
-    Urgency,
     VisitPhoto,
     VisitReport,
 )
@@ -26,7 +25,6 @@ __all__ = [
     "Employee",
     "IssueType",
     "Priority",
-    "Urgency",
     "JobAssignment",
     "Job",
     "JobComment",

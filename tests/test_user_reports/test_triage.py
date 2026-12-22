@@ -12,7 +12,7 @@ from django.test import Client
 from django.urls import reverse
 from PIL import Image
 
-from employees.job_models import CancellationReason, Job, Priority, Urgency
+from employees.job_models import CancellationReason, Job, Priority
 from employees.organisation_models import Department, Employee, IssueType
 from user_reports import classify
 from user_reports.models import UserReport
@@ -36,7 +36,6 @@ def pothole(roads: Department) -> IssueType:
         code="POTHOLE",
         keywords="pothole, crater",
         default_priority=Priority.objects.get(code="HIGH"),
-        default_urgency=Urgency.objects.get(code="SOON"),
     )
 
 
@@ -107,18 +106,18 @@ def test_report_with_a_type_starts_a_triaged_job(
     assert job is not None
     assert job.issue_type == pothole
     assert job.status.code == "TRIAGED"
-    assert (job.priority.code, job.urgency.code) == ("HIGH", "SOON")
+    assert job.priority.code == "HIGH"
     assert "Triaged automatically" in job.status_history.get().notes
 
 
-def test_type_without_defaults_starts_normal_and_routine(
+def test_type_without_a_default_starts_normal(
     make_report: Callable[..., UserReport], drain: IssueType
 ) -> None:
-    """Types with no rules use the everyday priority and urgency."""
+    """Types with no rules use the everyday priority."""
     job = triage_report(make_report(drain)).job
 
     assert job is not None
-    assert (job.priority.code, job.urgency.code) == ("NORMAL", "ROUTINE")
+    assert job.priority.code == "NORMAL"
 
 
 def test_nearby_report_of_the_same_type_joins_the_open_job(

@@ -8,7 +8,6 @@
       <th>Priority</th>
       <th>Issue type</th>
       <th title="Residents' reports on this job">Reports</th>
-      <th>Urgency</th>
       <th>Status</th>
       {% if show_officer %}<th>Case officer</th>{% endif %}
       <th>Waiting</th>
@@ -31,13 +30,6 @@
             <span class="small muted">1 report</span>
           {% else %}
             <span class="small muted">Staff</span>
-          {% endif %}
-        </td>
-        <td class="small">
-          {% if item.urgency.code == "EMERGENCY" %}
-            <b class="lvl-emergency">{{ item.urgency }}</b>
-          {% else %}
-            {{ item.urgency }}
           {% endif %}
         </td>
         <td>{% status item %}</td>

@@ -8,7 +8,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
 from django.test import Client
 
-from employees.job_models import Job, JobStatus, Priority, Urgency
+from employees.job_models import Job, JobStatus, Priority
 from employees.organisation_models import Department, Employee, IssueType
 
 User = get_user_model()
@@ -50,7 +50,6 @@ def make_job(db: None) -> Callable[..., Job]:
             latitude=Decimal("51.500000"),
             longitude=Decimal("-0.120000"),
             priority=Priority.objects.get(code="NORMAL"),
-            urgency=Urgency.objects.get(code="ROUTINE"),
             status=JobStatus.objects.get(code="SUBMITTED"),
         )
 
