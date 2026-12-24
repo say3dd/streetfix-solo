@@ -2,7 +2,8 @@
 
 Most reports are placed on a job automatically (``user_reports.triage``).
 These pages list the rest and let a manager pick the problem type, which
-sends the report to a job as usual, or turn the report away.
+sends the report to a job as usual, send someone to look, or turn the report
+away.
 """
 
 from typing import Any
@@ -28,7 +29,7 @@ class SetTypeForm(forms.Form):
     """Pick the problem type for a report."""
 
     issue_type = forms.ModelChoiceField(
-        queryset=IssueType.objects.order_by("name"),
+        queryset=IssueType.objects.problems().order_by("name"),
         empty_label="Choose a problem type",
         label="Problem type",
     )
@@ -62,7 +63,7 @@ class TriageListView(ManagerMixin, TemplateView):
 
 
 class TriageDetailView(ManagerMixin, View):
-    """One report: what the resident and the check said, and the two actions."""
+    """One report: what the resident and the check said, and what to do with it."""
 
     template_name = "employees/triage_detail.html"
 
@@ -95,7 +96,7 @@ class TriageDetailView(ManagerMixin, View):
         return self.render(self.report(pk))
 
     def post(self, request: HttpRequest, pk: int) -> HttpResponse:
-        """Set the type (and send it to a job) or reject the report."""
+        """Set the type (and send it to a job), send someone to look, or reject."""
         report = self.report(pk)
         manager = self.manager()
         if "reject" in request.POST:
@@ -106,16 +107,23 @@ class TriageDetailView(ManagerMixin, View):
             messages.success(request, f"{report.reference} was rejected.")
             return redirect("employees:triage")
 
+        if "send_to_look" in request.POST:
+            job = triage.send_to_look(report, manager)
+            messages.success(
+                request, f"Job #{job.pk} started. Choose who should take a look."
+            )
+            return redirect("employees:dispatch_detail", pk=job.pk)
+
         type_form = SetTypeForm(request.POST)
         if not type_form.is_valid():
             return self.render(report, type_form=type_form)
         triage.review_as(report, type_form.cleaned_data["issue_type"], manager)
-        job = report.job
-        assert job is not None  # noqa: S101 - review_as always sets a job
+        placed = report.job
+        assert placed is not None  # noqa: S101 - review_as always sets a job
         verb = (
             "started" if report.triage == UserReport.Triage.NEW_JOB else "was added to"
         )
-        messages.success(request, f"{report.reference} {verb} job #{job.pk}.")
-        if job.issue_type.department_id == manager.department_id:
-            return redirect("employees:dispatch_detail", pk=job.pk)
+        messages.success(request, f"{report.reference} {verb} job #{placed.pk}.")
+        if placed.issue_type.department_id == manager.department_id:
+            return redirect("employees:dispatch_detail", pk=placed.pk)
         return redirect("employees:triage")

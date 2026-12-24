@@ -60,7 +60,7 @@ def classify(
     photos: Sequence[bytes] = (),
 ) -> Classification:
     """Return the best available check of a report's problem type."""
-    types = list(IssueType.objects.order_by("name", "pk"))
+    types = list(IssueType.objects.problems().order_by("name", "pk"))
     if settings.TRIAGE_AI in ("ollama", "api"):
         result = ask_model(description, chosen, photos, types)
         if result is not None:

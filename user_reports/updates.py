@@ -223,7 +223,7 @@ def email_context(
 
 def issue_type_name(report: UserReport) -> str:
     """Return the problem type to show the resident."""
-    if report.job is not None:
+    if report.job is not None and not report.job.is_unidentified:
         return report.job.issue_type.name
     if report.issue_type is not None:
         return report.issue_type.name

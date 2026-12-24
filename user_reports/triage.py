@@ -95,16 +95,7 @@ def place_on_job(
     """Add the report to a nearby open job of this type, or start a new one."""
     job = nearby_open_job(issue_type, report.latitude, report.longitude)
     if job is None:
-        job = Job.objects.create(
-            issue_type=issue_type,
-            latitude=report.latitude,
-            longitude=report.longitude,
-            priority=issue_type.default_priority or Priority.objects.get(code="NORMAL"),
-            status=JobStatus.objects.get(code="SUBMITTED"),
-        )
-        job.transition_to(
-            JobStatus.objects.get(code="TRIAGED"), changed_by=reviewed_by, notes=notes
-        )
+        job = start_job(report, issue_type, notes=notes, started_by=reviewed_by)
         report.triage = UserReport.Triage.NEW_JOB
     else:
         report.triage = UserReport.Triage.ADDED_TO_JOB
@@ -116,6 +107,29 @@ def place_on_job(
         raise_priority_if_widely_reported(job)
     notify_after_save(report)
     return report
+
+
+def start_job(
+    report: UserReport,
+    issue_type: IssueType,
+    *,
+    notes: str,
+    started_by: Employee | None = None,
+    inspection: bool = False,
+) -> Job:
+    """Start a job where the report is, ready for dispatch."""
+    job = Job.objects.create(
+        issue_type=issue_type,
+        latitude=report.latitude,
+        longitude=report.longitude,
+        priority=issue_type.default_priority or Priority.objects.get(code="NORMAL"),
+        status=JobStatus.objects.get(code="SUBMITTED"),
+        inspection=inspection,
+    )
+    job.transition_to(
+        JobStatus.objects.get(code="TRIAGED"), changed_by=started_by, notes=notes
+    )
+    return job
 
 
 def join_job(report: UserReport, job: Job, photos: Sequence[bytes] = ()) -> UserReport:
@@ -215,6 +229,33 @@ def review_as(
         notes=f"Type set to {issue_type.name} by {reviewer.name}.",
         reviewed_by=reviewer,
     )
+
+
+@transaction.atomic
+def send_to_look(report: UserReport, reviewer: Employee) -> Job:
+    """Start an inspection, for a report nobody can work out from here.
+
+    It never joins another job: two unclear reports close together may be
+    about different things. Sending the same report twice makes one job.
+    """
+    current = UserReport.objects.select_for_update().get(pk=report.pk)
+    if current.job is not None:
+        return current.job
+    job = start_job(
+        current,
+        IssueType.objects.inspection(reviewer.department),
+        notes=f"{reviewer.name} sent someone to look.",
+        started_by=reviewer,
+        inspection=True,
+    )
+    current.classified_by = UserReport.Classifier.STAFF
+    current.triage = UserReport.Triage.NEW_JOB
+    current.job = job
+    current.reviewed_by = reviewer
+    current.triaged_at = timezone.now()
+    current.save()
+    notify_after_save(current)
+    return job
 
 
 def reject(

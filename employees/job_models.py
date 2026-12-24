@@ -67,6 +67,11 @@ class Job(models.Model):
         on_delete=models.PROTECT,
         related_name="jobs",
     )
+    inspection = models.BooleanField(
+        default=False,
+        help_text="Someone was sent to find out what the problem is, so the "
+        "case officer picks its type on site.",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     ended_at = models.DateTimeField(null=True, blank=True)
     cancellation_reason = models.ForeignKey(
@@ -93,6 +98,11 @@ class Job(models.Model):
     def __str__(self) -> str:
         """Return a concise job identifier."""
         return f"Job {self.pk}"
+
+    @property
+    def is_unidentified(self) -> bool:
+        """Return whether nobody has said what the problem is yet."""
+        return self.issue_type.code == IssueType.INSPECTION
 
     def clean(self) -> None:
         """Validate end-state and cancellation fields."""

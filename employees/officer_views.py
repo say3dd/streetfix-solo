@@ -12,7 +12,7 @@ from django.urls import reverse
 from django.views import View
 
 from . import field_work, geo, photo_check, report_summary
-from .forms import BeforePhotoForm, CommentForm
+from .forms import BeforePhotoForm, CommentForm, ProblemTypeForm
 from .job_models import Job, JobComment, VisitPhoto, VisitReport
 from .organisation_models import Employee
 from .templatetags.fieldops import PRIORITY_COLOURS
@@ -141,7 +141,12 @@ class AlertsView(OfficerMixin, View):
 class JobView(OfficerMixin, View):
     """One job: details, next step, and comments to the manager."""
 
-    def render_job(self, item: Job, form: CommentForm | None = None) -> HttpResponse:
+    def render_job(
+        self,
+        item: Job,
+        form: CommentForm | None = None,
+        type_form: ProblemTypeForm | None = None,
+    ) -> HttpResponse:
         """Show the job page."""
         employee = self.employee()
         jobs, _, _ = field_work.day_of_work(employee)
@@ -159,6 +164,7 @@ class JobView(OfficerMixin, View):
                 "from_management": [c for c in comments if c.author_id != employee.pk],
                 "mine": [c for c in comments if c.author_id == employee.pk],
                 "form": form or CommentForm(),
+                "type_form": type_form or ProblemTypeForm(job=item),
                 "map_points": _map_points([job]),
             },
         )
@@ -168,7 +174,7 @@ class JobView(OfficerMixin, View):
         return self.render_job(self.job(pk))
 
     def post(self, request: HttpRequest, pk: int) -> HttpResponse:
-        """Add a comment, or record arriving on site."""
+        """Add a comment, record arriving, or say what an inspection found."""
         item = self.job(pk)
         employee = self.employee()
         if "arrive" in request.POST:
@@ -179,11 +185,28 @@ class JobView(OfficerMixin, View):
                 return redirect("employees:my_job", pk=item.pk)
             return redirect("employees:before_photo", pk=item.pk)
 
+        if "set_type" in request.POST:
+            return self.set_type(item, employee)
+
         form = CommentForm(request.POST)
         if not form.is_valid():
             return self.render_job(item, form)
         field_work.add_comment(item, employee, form.cleaned_data["content"])
         messages.success(request, "Comment sent to your manager.")
+        return redirect("employees:my_job", pk=item.pk)
+
+    def set_type(self, item: Job, employee: Employee) -> HttpResponse:
+        """Record what the officer found the problem to be."""
+        form = ProblemTypeForm(self.request.POST, job=item)
+        if not form.is_valid():
+            return self.render_job(item, type_form=form)
+        issue_type = form.cleaned_data["issue_type"]
+        try:
+            field_work.set_problem_type(item, employee, issue_type)
+        except ValidationError as error:
+            messages.error(self.request, " ".join(error.messages))
+        else:
+            messages.success(self.request, f"Problem type set to {issue_type}.")
         return redirect("employees:my_job", pk=item.pk)
 
 

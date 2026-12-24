@@ -208,6 +208,8 @@ class VisitReportForm(forms.ModelForm):  # type: ignore[type-arg]
         outcome = data.get("outcome")
         if not outcome:
             return ["Select a job outcome."]
+        if outcome == Outcome.FIXED and report.job.is_unidentified:
+            errors.append("Go back to the job and pick what the problem is.")
         if short("findings", 10):
             errors.append("Describe the original issue you found.")
         work = (data.get("work_done") or "").strip()

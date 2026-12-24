@@ -69,7 +69,7 @@ class HomeView(View):
 def reportable_types() -> list[IssueType]:
     """Return one issue type per name, so departments sharing a name show once."""
     seen: dict[str, IssueType] = {}
-    for issue_type in IssueType.objects.order_by("name", "pk"):
+    for issue_type in IssueType.objects.problems().order_by("name", "pk"):
         seen.setdefault(issue_type.name, issue_type)
     return list(seen.values())
 
@@ -214,7 +214,7 @@ class ChatView(View):
         request.session.pop(CHAT_DRAFT_KEY, None)
         context = {
             "greeting": GREETING,
-            "issue_types": IssueType.objects.order_by("name"),
+            "issue_types": IssueType.objects.problems().order_by("name"),
             "map_centre": settings.FIELD_DEPOT,
             "max_length": MAX_MESSAGE_LENGTH,
             "submission_id": uuid4(),

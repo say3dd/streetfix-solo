@@ -91,6 +91,21 @@
 
   <section class="card">
     <div class="card-h">
+      <h2 class="grow">Can't tell what it is?</h2>
+    </div>
+    <div class="card-b">
+      <form method="post">
+        {% csrf_token %}
+        <div class="field">
+          <span class="help">Starts an inspection job here. The officer picks the problem type on site.</span>
+        </div>
+        <button class="btn sm" name="send_to_look" type="submit">Send someone to look</button>
+      </form>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-h">
       <h2 class="grow">Or reject it</h2>
     </div>
     <div class="card-b">

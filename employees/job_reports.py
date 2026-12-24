@@ -97,7 +97,10 @@ def nearby_jobs(job: Job) -> list[NearbyJob]:
 def open_jobs_near(
     latitude: Decimal, longitude: Decimal, issue_type: IssueType | None
 ) -> list[NearbyJob]:
-    """Return open jobs around a point, closest first; of any type if none is given."""
+    """Return open jobs around a point, closest first.
+
+    With no type given, any known problem counts, but not inspections.
+    """
     radius = settings.NEARBY_JOBS_RADIUS_METRES
     lat_margin = Decimal(str(radius * DEGREES_PER_METRE))
     lng_margin = lat_margin / Decimal(str(max(math.cos(math.radians(latitude)), 0.01)))
@@ -111,6 +114,8 @@ def open_jobs_near(
     )
     if issue_type is not None:
         candidates = candidates.filter(issue_type=issue_type)
+    else:
+        candidates = candidates.exclude(issue_type__code=IssueType.INSPECTION)
     found = [
         NearbyJob(
             job=job,
