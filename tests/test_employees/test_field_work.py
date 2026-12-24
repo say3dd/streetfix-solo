@@ -24,6 +24,7 @@ from employees.job_models import (
 )
 from employees.organisation_models import Employee
 from employees.visit_report import VisitReportForm
+from user_reports.models import UserReport, UserReportPhoto
 
 pytestmark = pytest.mark.django_db
 
@@ -475,3 +476,28 @@ def test_comment_box_is_a_textarea(officer_client: Client, job: Job) -> None:
     assert '<textarea name="content"' in content
     assert "data-dictate" in content
     assert 'placeholder="Write a comment…"' in content
+
+
+def test_job_page_shows_residents_photos(
+    officer_client: Client, job: Job, make_job: Callable[..., Job]
+) -> None:
+    """Officers see every resident's photos of this job, first report first."""
+    url = reverse("employees:my_job", args=[job.pk])
+    assert "residents-photos" not in officer_client.get(url).content.decode()
+
+    for item, name in ((job, "first"), (job, "second"), (make_job(), "elsewhere")):
+        report = UserReport.objects.create(
+            job=item,
+            description="Deep pothole in the left lane.",
+            latitude=item.latitude,
+            longitude=item.longitude,
+        )
+        UserReportPhoto.objects.create(
+            user_report=report, image_url=f"https://example.com/{name}.jpg"
+        )
+
+    page = officer_client.get(url).content.decode()
+
+    assert "residents-photos" in page
+    assert page.index("first.jpg") < page.index("second.jpg")
+    assert "elsewhere.jpg" not in page
