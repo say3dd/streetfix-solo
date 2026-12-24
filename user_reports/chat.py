@@ -143,7 +143,7 @@ def next_turn(messages: list[dict[str, str]]) -> Turn | None:
     ``messages`` is the chat so far, oldest first, each a dict with
     ``role`` ("assistant" or "user") and ``text``.
     """
-    types = list(IssueType.objects.order_by("name", "pk"))
+    types = list(IssueType.objects.problems().order_by("name", "pk"))
     by_code = {t.code: t for t in types}
     conversation = [
         (

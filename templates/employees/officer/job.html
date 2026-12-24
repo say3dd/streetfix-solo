@@ -81,6 +81,38 @@
       </dd>
     </dl>
   </section>
+  {% if job.inspection and job.is_case_officer %}
+    <section id="problem-type" class="card">
+      <h3>What's the problem?</h3>
+      {% if job.next_step == "in_progress" %}
+        <form class="form" method="post">
+          {% csrf_token %}
+          <select
+            aria-label="{{ type_form.issue_type.label }}"
+            name="{{ type_form.issue_type.html_name }}"
+          >
+            {% for value, label in type_form.issue_type.field.choices %}
+              <option
+                value="{{ value }}"
+                {% if type_form.issue_type.value|stringformat:"s" == value|stringformat:"s" %}selected{% endif %}
+              >{{ label }}</option>
+            {% endfor %}
+          </select>
+          {% for error in type_form.issue_type.errors %}
+            <p class="small" style="color:var(--danger)">{{ error }}</p>
+          {% endfor %}
+          <button
+            class="btn-secondary"
+            name="set_type"
+            style="margin-top:8px"
+            type="submit"
+          >Save problem type</button>
+        </form>
+      {% else %}
+        <p class="small muted">Nobody could tell from the report. Pick the type here once you've started work.</p>
+      {% endif %}
+    </section>
+  {% endif %}
   <section class="card comments">
     <h3>Your comments</h3>
     {% for comment in mine %}

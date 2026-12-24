@@ -105,6 +105,28 @@ class CommentForm(forms.Form):
     )
 
 
+class ProblemTypeForm(forms.Form):
+    """What the officer found when they were sent to look."""
+
+    issue_type = forms.ModelChoiceField(
+        label="Problem type",
+        queryset=IssueType.objects.none(),
+        empty_label="Choose a problem type",
+        error_messages={"required": "Choose a problem type."},
+    )
+
+    def __init__(self, *args: Any, job: Job, **kwargs: Any) -> None:
+        """Offer the department's types, with the one already picked chosen."""
+        super().__init__(*args, **kwargs)
+        self.fields["issue_type"].queryset = (  # type: ignore[attr-defined]
+            IssueType.objects.problems()
+            .filter(department=job.issue_type.department_id)
+            .order_by("name")
+        )
+        if not job.is_unidentified:
+            self.initial["issue_type"] = job.issue_type_id
+
+
 class AnalyticsFilterForm(forms.Form):
     """Narrow the analytics page to some dates, a problem type, priority or officer.
 

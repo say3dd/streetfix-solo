@@ -16,8 +16,28 @@ class Department(models.Model):
         return self.name
 
 
+class IssueTypeQuerySet(models.QuerySet["IssueType"]):
+    """Find real problem types, or a department's inspection type."""
+
+    def problems(self) -> IssueTypeQuerySet:
+        """Leave out inspections, which nobody should pick as a problem."""
+        return self.exclude(code=IssueType.INSPECTION)
+
+    def inspection(self, department: Department) -> IssueType:
+        """Return the department's inspection type, adding it the first time."""
+        issue_type, _ = self.get_or_create(
+            department=department,
+            code=IssueType.INSPECTION,
+            defaults={"name": "Inspection"},
+        )
+        return issue_type
+
+
 class IssueType(models.Model):
     """A kind of issue managed by a department."""
+
+    # The type a job has while nobody knows what the problem is.
+    INSPECTION = "INSPECTION"
 
     department = models.ForeignKey(
         Department,
@@ -41,6 +61,8 @@ class IssueType(models.Model):
         blank=True,
         help_text="Comma-separated words that suggest this type, e.g. pothole, crater.",
     )
+
+    objects = IssueTypeQuerySet.as_manager()
 
     class Meta:
         """Order issue types by department and name."""

@@ -14,8 +14,8 @@ from django.utils import timezone
 
 from . import geo
 from .dispatch import PRIORITY_RANK, _rank, _status
-from .job_models import Job, JobComment, VisitPhoto, VisitReport
-from .organisation_models import Employee
+from .job_models import Job, JobComment, Priority, VisitPhoto, VisitReport
+from .organisation_models import Employee, IssueType
 from .photo_storage import store_photo
 
 # Work an officer can still act on. Anything else is paused, finished or
@@ -158,6 +158,25 @@ def start_work(
     job.transition_to(
         _status("IN_PROGRESS"), changed_by=employee, notes="Work started on site"
     )
+
+
+@transaction.atomic
+def set_problem_type(job: Job, employee: Employee, issue_type: IssueType) -> None:
+    """Say what an inspection found, so it carries on as a job of that type.
+
+    The officer can change their mind until they submit their report.
+    """
+    _check_case_officer(job, employee)
+    if not job.inspection:
+        raise ValidationError("Only inspections can have their problem type set.")
+    if job.status.code != "IN_PROGRESS":
+        raise ValidationError("Start the work before saying what the problem is.")
+    if issue_type == job.issue_type:
+        return
+    job.issue_type = issue_type
+    job.priority = issue_type.default_priority or Priority.objects.get(code="NORMAL")
+    job.save(update_fields=("issue_type", "priority"))
+    add_comment(job, employee, f"Inspected: the problem is {issue_type.name}.")
 
 
 @transaction.atomic

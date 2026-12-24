@@ -64,7 +64,7 @@ class UserReportForm(forms.ModelForm):  # type: ignore[type-arg]
     )
 
     issue_type = forms.ModelChoiceField(
-        queryset=IssueType.objects.order_by("name"),
+        queryset=IssueType.objects.problems().order_by("name"),
         required=False,
         empty_label="Not sure",
         label="What's the problem?",
@@ -73,7 +73,9 @@ class UserReportForm(forms.ModelForm):  # type: ignore[type-arg]
     photos = MultiplePhotoField(label="Photos (optional)")
     # The open job the resident picked as the same problem, if any.
     same_as = forms.ModelChoiceField(
-        queryset=Job.objects.exclude(status__code__in=OPEN_JOB_EXCLUDED),
+        queryset=Job.objects.exclude(status__code__in=OPEN_JOB_EXCLUDED).exclude(
+            issue_type__code=IssueType.INSPECTION
+        ),
         required=False,
         widget=forms.HiddenInput(),
         error_messages={
@@ -182,7 +184,7 @@ class NearbyForm(forms.Form):
     """Where the resident's pin is, and the type of problem if they chose one."""
 
     issue_type = forms.ModelChoiceField(
-        queryset=IssueType.objects.all(), required=False
+        queryset=IssueType.objects.problems(), required=False
     )
     latitude = forms.DecimalField(min_value=-90, max_value=90)
     longitude = forms.DecimalField(min_value=-180, max_value=180)
