@@ -11,6 +11,8 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views import View
 
+from user_reports.models import UserReportPhoto
+
 from . import field_work, geo, photo_check, report_summary
 from .forms import BeforePhotoForm, CommentForm, ProblemTypeForm
 from .job_models import Job, JobComment, VisitPhoto, VisitReport
@@ -161,6 +163,10 @@ class JobView(OfficerMixin, View):
                 "leg": getattr(job, "leg", None),
                 "on_site_minutes": geo.ON_SITE_MINUTES,
                 "description": first_report.description if first_report else "",
+                # Everyone's photos, starting with the first person to report it.
+                "residents_photos": UserReportPhoto.objects.filter(
+                    user_report__job=item
+                ).order_by("user_report__created_at", "uploaded_at", "pk"),
                 "from_management": [c for c in comments if c.author_id != employee.pk],
                 "mine": [c for c in comments if c.author_id == employee.pk],
                 "form": form or CommentForm(),

@@ -58,6 +58,20 @@
         <span class="muted">No description from the public report.</span>
       {% endif %}
     </p>
+    {% if residents_photos %}
+      <div id="residents-photos" class="thumbs">
+        {% for photo in residents_photos %}
+          <figure>
+            <a href="{{ photo.image_url }}" rel="noopener" target="_blank">
+              <img
+                alt="Resident's photo {{ forloop.counter }}"
+                src="{{ photo.image_url }}"
+              >
+            </a>
+          </figure>
+        {% endfor %}
+      </div>
+    {% endif %}
     {% if from_management %}
       <div class="notes">
         <span class="eyebrow">From management</span>
