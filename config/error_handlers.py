@@ -1,12 +1,16 @@
 """Define project-level handlers for common HTTP error responses."""
 
+from allauth.account.utils import get_login_redirect_url
 from django.core.exceptions import PermissionDenied
 from django.http import (
     Http404,
     HttpRequest,
     HttpResponse,
+    HttpResponseRedirect,
 )
 from django.shortcuts import render
+from django.urls import reverse
+from django.views.csrf import csrf_failure as default_csrf_failure
 
 # Centralized error configuration dictionary
 ERROR_CONFIG = {
@@ -55,3 +59,21 @@ def handler500(request: HttpRequest) -> HttpResponse:
     """Handle HTTP 500 Server Error responses."""
     # 500 views do not take exception param
     return render(request, "error.html", context=ERROR_CONFIG[500], status=500)
+
+
+def csrf_failure(request: HttpRequest, reason: str = "") -> HttpResponse:
+    """Refuse the request, unless it's someone signing in twice by accident.
+
+    Signing in changes the security code, so a double click's second try has
+    the old one. By then they're signed in, so send them on. Nothing in the
+    refused request is acted on.
+    """
+    user = request.user
+    email = request.POST.get("login", "").strip().lower()
+    if (
+        request.path == reverse("account_login")
+        and user.is_authenticated
+        and email == user.email.lower()
+    ):
+        return HttpResponseRedirect(get_login_redirect_url(request))
+    return default_csrf_failure(request, reason=reason)
