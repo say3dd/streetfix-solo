@@ -180,3 +180,71 @@ def test_login_page_shows_site_branding_name(client: Client) -> None:
     response = client.get(reverse("account_login"))
 
     assert b"<title>StreetFix</title>" in response.content
+
+
+def submit_twice(
+    first: User, second: User, **extra: str
+) -> tuple[Client, HttpResponse]:
+    """Send the sign-in form, then again with the code from the same page."""
+    client = Client(enforce_csrf_checks=True)
+    client.get(reverse("account_login"))
+    token = client.cookies["csrftoken"].value
+    data = {"password": PASSWORD, "csrfmiddlewaretoken": token, **extra}
+    url = reverse("account_login")
+    assert client.post(url, {**data, "login": first.email}).status_code == 302
+    return client, client.post(url, {**data, "login": second.email})  # type: ignore[return-value]
+
+
+def test_double_clicking_sign_in_still_signs_in(
+    make_employee: Callable[..., Employee],
+) -> None:
+    """The second try goes to the officer's jobs, not an error."""
+    officer = make_employee("priya").user
+    set_login_credentials(officer)
+
+    client, response = submit_twice(officer, officer)
+
+    assert response.headers["Location"] == reverse("employees:my_jobs")
+    assert client.session["_auth_user_id"] == str(officer.pk)
+
+
+@pytest.mark.parametrize(
+    ("target", "expected"),
+    [
+        ("/employees/my-jobs/map/", "/employees/my-jobs/map/"),
+        ("https://evil.example/", "/employees/my-jobs/"),
+    ],
+)
+def test_double_click_keeps_a_safe_destination(
+    make_employee: Callable[..., Employee], target: str, expected: str
+) -> None:
+    """It goes where the link pointed, but never to another site."""
+    officer = make_employee("priya").user
+    set_login_credentials(officer)
+
+    _, response = submit_twice(officer, officer, next=target)
+
+    assert response.headers["Location"] == expected
+
+
+def test_an_old_sign_in_page_does_not_switch_accounts(
+    manager: Employee, make_employee: Callable[..., Employee]
+) -> None:
+    """Someone else's details on an old page are still refused."""
+    officer = make_employee("priya").user
+    set_login_credentials(officer)
+
+    client, response = submit_twice(officer, manager.user)
+
+    assert response.status_code == 403
+    assert client.session["_auth_user_id"] == str(officer.pk)
+
+
+def test_other_forms_still_need_the_security_code(manager: Employee) -> None:
+    """Signed in or not, a request without the code is refused."""
+    client = Client(enforce_csrf_checks=True)
+    assert client.post(reverse("account_login"), {}).status_code == 403
+
+    client.force_login(manager.user)
+    response = client.post(reverse("employees:dispatch"), {"login": manager.user.email})
+    assert response.status_code == 403

@@ -66,6 +66,9 @@ ACCOUNT_SIGNUP_FIELDS = [
 ACCOUNT_EMAIL_VERIFICATION = "mandatory"
 ACCOUNT_ADAPTER = "config.adapters.NoSignupAccountAdapter"
 
+# Signing in twice by accident (a double click) isn't an error.
+CSRF_FAILURE_VIEW = "config.error_handlers.csrf_failure"
+
 # Let Allauth and Django admin handle their own authentication,
 # rather than applying the project's global login requirement.
 PUBLIC_PATHS = [
